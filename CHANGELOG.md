@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 — Flutter environment files and native Swift iOS workflows
+
+- Synchronize the public website, Windows CLI version, bilingual documentation,
+  help and command palette; fix help parameter binding.
 
 - Seed xtool's generated builder with the project's existing Package.resolved
   immediately before its frozen Swift build, preserving dependency revisions and

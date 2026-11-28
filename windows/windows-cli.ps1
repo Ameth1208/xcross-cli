@@ -20,7 +20,7 @@ try {
 } catch { }
 
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.5.4'
+$script:Version = '1.6.0'
 $script:SettingsDir = Join-Path $env:APPDATA 'XCrossMenu'
 $script:SettingsFile = Join-Path $script:SettingsDir 'settings.json'
 $script:Settings = @{ XcodeXip = ''; FlutterProject = ''; BundleIdMode = 'default'; Language = 'en'; SetupWorkflow = '' }
@@ -1654,10 +1654,31 @@ function Show-KeyMenu {
 function Get-PaletteEntries {
     return @(
         @{ Name='init'; Detail='Preparar el entorno sin repetir pasos completados' },
+        @{ Name='init flutter'; Detail='Preparar Flutter con XCross y reutilizar el SDK Windows' },
+        @{ Name='init ipa'; Detail='Preparar firma e instalacion segun el proyecto' },
+        @{ Name='init swift'; Detail='Preparar paquetes Swift para Windows' },
         @{ Name='init swift-ios'; Detail='Preparar WSL, Swift Linux, xtool y SDK Darwin' },
+        @{ Name='init swift-ios --check'; Detail='Comprobar Swift iOS sin instalar herramientas' },
         @{ Name='check-updates'; Detail='Consultar releases de XCross y xtool' },
+        @{ Name='xtool init'; Detail='Preparar sesion Apple y conexion del iPhone en WSL' },
+        @{ Name='xtool install-tool'; Detail='Instalar xtool oficial con verificacion SHA256' },
+        @{ Name='xtool check-updates'; Detail='Comparar xtool instalado con la ultima release' },
+        @{ Name='xtool update'; Detail='Actualizar xtool oficial con verificacion SHA256' },
+        @{ Name='xtool doctor --build'; Detail='Comprobar Swift Linux y SDK sin Apple ID ni iPhone' },
+        @{ Name='xtool doctor'; Detail='Comprobar xtool, sesion e iPhone' },
+        @{ Name='xtool auth'; Detail='Iniciar sesion Apple para apps nativas iOS' },
+        @{ Name='xtool auth --refresh'; Detail='Renovar explicitamente la sesion xtool' },
+        @{ Name='xtool connect-usb'; Detail='Configurar el enlace USB Windows/WSL' },
+        @{ Name='xtool disconnect-usb'; Detail='Retirar el relay USB y su regla de firewall' },
+        @{ Name='xtool devices'; Detail='Listar iPhone visibles en WSL' },
+        @{ Name='xtool build --configuration release'; Detail='Compilar IPA Swift iOS con xtool' },
+        @{ Name='xtool run --configuration release'; Detail='Compilar, firmar e instalar Swift iOS con xtool' },
+        @{ Name='xtool sdk'; Detail='Importar SDK Darwin: agrega la ruta de Xcode.xip' },
         @{ Name='xtool sdk --status'; Detail='Consultar SDK Darwin de xtool' },
         @{ Name='xtool sdk --update'; Detail='Actualizar SDK Darwin de xtool' },
+        @{ Name='build --release --dart-define-from-file=env.json'; Detail='Compilar Flutter con archivo de variables' },
+        @{ Name='run --dart-define-from-file=env.json'; Detail='Ejecutar Flutter con archivo de variables' },
+        @{ Name='install app.ipa --resign'; Detail='Volver a firmar una copia con xtool e instalar' },
         @{ Name='install'; Detail='Instalar una IPA existente' },
         @{ Name='build'; Detail='Compilar el proyecto seleccionado' },
         @{ Name='update-cli'; Detail='Actualizar xcm' },
@@ -1670,7 +1691,7 @@ function Get-PaletteEntries {
         @{ Name='ipa install'; Detail='Instalar IPA existente por USB' },
         @{ Name='project update'; Detail='Actualizar repositorio de la carpeta actual' },
         @{ Name='update-cli --local'; Detail='Instalar esta copia local de xcm' },
-        @{ Name='run'; Detail='Flutter por USB / SwiftPM en Windows' },
+        @{ Name='run'; Detail='Flutter con XCross / Swift iOS con xtool / SwiftPM Windows' },
         @{ Name='run --wifi'; Detail='Ejecutar proyecto por Wi-Fi' },
         @{ Name='doctor'; Detail='Diagnostico segun tipo de proyecto' },
         @{ Name='doctor --environment'; Detail='Comprobar host sin proyecto' },
@@ -1911,6 +1932,8 @@ function Update-XcmGlobal {
 }
 
 function Show-XcmHelp {
+    param([switch]$All)
+    Show-Banner -Title (Msg 'All commands' 'Todos los comandos') -Subtitle 'Flutter / Swift / IPA'
     Write-Host '  xcm init swift-ios [--xip "C:\Downloads\Xcode.xip"] [--check]'
     Write-Host '  xcm build --release --dart-define-from-file="C:\config\env.json"'
     Write-Host '  xcm run --dart-define-from-file=env.json'
@@ -1918,9 +1941,8 @@ function Show-XcmHelp {
     Write-Host '  xcm xtool sdk --status | sdk --update'
     Write-Host '  xcm check-updates'
     Write-Host '  xcm install PATH.ipa --resign [--udid UDID]'
-    param([switch]$All)
-    Show-Banner -Title (Msg 'All commands' 'Todos los comandos') -Subtitle 'Flutter / Swift / IPA'
-    Write-Host '  xcm init [ipa|flutter|swift] [--check]'
+    Write-Host '  xcm init [ipa|flutter|swift|swift-ios] [--check]'
+    Write-Host '  xcm xtool init | auth [--refresh] | connect-usb | disconnect-usb | devices'
     Write-Host '  xcm version'
     Write-Host '  xcm xtool install-tool | auth [--refresh] | connect-usb | devices | doctor'
     Write-Host '  xcm install PATH.ipa --backend xtool [--udid UDID]'
@@ -1956,9 +1978,10 @@ function Show-XcmHelp {
   xcm ipa                   Menu de compilacion, firma e instalacion
   xcm ipa build [--project ruta] [--mode release|profile|debug]
                 [--target lib/main.dart] [--flavor nombre]
+                [--dart-define-from-file "C:\config\env.json"]
   xcm ipa sign ruta.ipa --certificate cert.p12 --profile app.mobileprovision
                 [--output app-signed.ipa] [--bundle-id com.example.app]
-  xcm ipa install ruta.ipa [--udid UDID]
+  xcm ipa install ruta.ipa [--udid UDID] [--backend auto|xcross|xtool] [--resign]
   xcm ipa inspect ruta.ipa  Revisar sin instalar ni cambiar la IPA
   xcm ipa logs              Ver detalle de la ultima operacion
   xcm project update [ruta] Actualizar Git desde carpeta actual (ff-only)
@@ -1996,9 +2019,10 @@ function Show-XcmHelp {
   xcm ipa                   Build, sign and install menu
   xcm ipa build [--project path] [--mode release|profile|debug]
                 [--target lib/main.dart] [--flavor name]
+                [--dart-define-from-file "C:\config\env.json"]
   xcm ipa sign path.ipa --certificate cert.p12 --profile app.mobileprovision
                 [--output app-signed.ipa] [--bundle-id com.example.app]
-  xcm ipa install path.ipa [--udid UDID]
+  xcm ipa install path.ipa [--udid UDID] [--backend auto|xcross|xtool] [--resign]
   xcm ipa inspect path.ipa  Inspect without installing or changing the IPA
   xcm ipa logs              Show the last operation log
   xcm project update [path] Update Git from current folder (ff-only)

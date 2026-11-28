@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>XCross CLI — Flutter iOS, Swift packages & environment setup</title>
+<title>XCross CLI 1.6.0 — Flutter and native Swift iOS</title>
 <meta name="description" content="Run Flutter iOS apps, build Swift packages on Windows, verify your environment and update XCross. Download published IPAs with checksum checks. Swift iOS projects use xtool in WSL; Xcode projects need adaptation.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -62,6 +62,8 @@
     --glass-line: rgba(255, 255, 255, 0.08);
     --glass-line-strong: rgba(255, 255, 255, 0.18);
   }
+
+  html { overflow-x: clip; }
 
   body {
     background-color: var(--color-bg);
@@ -456,14 +458,14 @@
   <section class="text-center pt-16 pb-20 sm:pt-24 sm:pb-28 relative">
     
     <!-- Shimmering Pill Badge -->
-    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium hero-badge text-dark-accentSoft mb-3 cursor-default">
+    <div class="inline-flex max-w-full items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium hero-badge text-dark-accentSoft mb-3 cursor-default">
       <span class="inline-block w-2 h-2 rounded-full bg-dark-accent animate-ping"></span>
-      <span>XCross CLI v1.5.4 • The Easiest Flutter iOS Companion</span>
+      <span>XCross CLI v1.6.0 • Flutter with XCross · Native iOS with xtool</span>
     </div>
 
     <!-- Acknowledgement to xcross.sh & Creator -->
     <div class="flex items-center justify-center mb-8">
-      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-mono bg-white/5 border border-white/10 text-dark-muted backdrop-blur-md">
+      <div class="inline-flex max-w-full flex-wrap justify-center items-center gap-2 px-4 py-1.5 rounded-full text-xs font-mono bg-white/5 border border-white/10 text-dark-muted backdrop-blur-md">
         <span>Powered by</span>
         <a href="https://xcross.sh/" target="_blank" rel="noreferrer" class="text-sky-400 font-semibold hover:underline inline-flex items-center gap-1">
           xcross.sh
@@ -683,7 +685,7 @@
           <span class="w-3 h-3 rounded-full bg-red-500/80 cursor-pointer hover:opacity-100 transition-opacity"></span>
           <span class="w-3 h-3 rounded-full bg-yellow-500/80 cursor-pointer hover:opacity-100 transition-opacity"></span>
           <span class="w-3 h-3 rounded-full bg-green-500/80 cursor-pointer hover:opacity-100 transition-opacity"></span>
-          <span class="ml-3 text-xs text-dark-muted font-mono">xcm — XCross CLI v1.5.4</span>
+          <span class="ml-3 text-xs text-dark-muted font-mono">xcm — XCross CLI v1.6.0</span>
         </div>
 
         <!-- Language toggle button -->
@@ -978,25 +980,25 @@
 
   <section id="swift-maintenance" class="my-28 scroll-mt-28 max-w-[960px] mx-auto" aria-labelledby="swift-maintenance-title">
     <div class="mb-8">
-      <p class="text-xs font-mono tracking-[0.2em] text-dark-accent uppercase mb-3">New in Windows v1.5.4</p>
+      <p class="text-xs font-mono tracking-[0.2em] text-dark-accent uppercase mb-3">New in Windows v1.6.0</p>
       <h2 id="swift-maintenance-title" class="text-3xl sm:text-4xl font-light tracking-tight text-white mb-4">Prepare once. Run when ready.</h2>
-      <p class="text-dark-muted leading-relaxed max-w-2xl">Use any command directly, or start with xcm init for guided preparation. The complete command list stays visible in the menu, help and command palette.</p>
+      <p class="text-dark-muted leading-relaxed max-w-2xl">Flutter uses XCross. Native Swift iOS apps use xtool in WSL. Version 1.6.0 adds environment-file paths, reusable SDK setup, release checks and explicit IPA re-signing. Every workflow is available in help and the command palette.</p>
     </div>
     <div class="grid md:grid-cols-3 gap-4">
-      <article class="liquid-glass rounded-2xl p-6">
+      <article class="liquid-glass min-w-0 rounded-2xl p-6">
         <p class="text-xs font-mono text-emerald-300 mb-3">FLUTTER → IPHONE</p>
-        <h3 class="text-lg text-white mb-2">Your iOS workflow</h3>
+        <h3 class="text-lg text-white mb-2">Flutter with XCross</h3>
         <p class="text-sm text-dark-muted leading-relaxed">Build, sign, install and hot reload through XCross. Existing Flutter commands keep working.</p>
       </article>
-      <article class="liquid-glass rounded-2xl p-6">
+      <article class="liquid-glass min-w-0 rounded-2xl p-6">
         <p class="text-xs font-mono text-sky-300 mb-3">SWIFTPM → WINDOWS</p>
         <h3 class="text-lg text-white mb-2">Native Swift packages</h3>
         <p class="text-sm text-dark-muted leading-relaxed">Build libraries and run executable products from Package.swift with Windows-compatible dependencies.</p>
       </article>
-      <article class="liquid-glass rounded-2xl p-6">
+      <article class="liquid-glass min-w-0 rounded-2xl p-6">
         <p class="text-xs font-mono text-amber-300 mb-3">SWIFT IOS → XTOOL / WSL</p>
-        <h3 class="text-lg text-white mb-2">A clear compatibility check</h3>
-        <p class="text-sm text-dark-muted leading-relaxed">Build Swift iOS apps from Package.swift + xtool.yml through WSL. Existing Xcode projects such as iKoda need adaptation; compiled IPAs can use xtool directly.</p>
+        <h3 class="text-lg text-white mb-2">Native iOS with xtool</h3>
+        <p class="text-sm text-dark-muted leading-relaxed">Run xcm init swift-ios to prepare WSL, Swift Linux, xtool and its Darwin SDK. Build from Package.swift + xtool.yml; existing Xcode projects need adaptation.</p>
       </article>
     </div>
     <div class="mt-5 liquid-glass rounded-2xl p-6 sm:p-8">
@@ -1006,18 +1008,39 @@
       </div>
       <pre class="overflow-x-auto text-sm font-mono text-sky-300"><code>xcm update-cli
 xcm version
-xcm doctor --environment
-xcm update --check</code></pre>
-      <p class="text-xs text-dark-muted mt-4 leading-relaxed">Expect xcm 1.5.4 on Windows. <code>update-cli</code> updates this helper; <code>update</code> updates the XCross engine. New here? Use the <a href="#install" class="text-sky-300 underline">one-line installer</a>. <code>download all</code> opens guided setup; obtain Xcode.xip manually from Apple.</p>
+xcm check-updates
+xcm doctor --environment</code></pre>
+      <p class="text-xs text-dark-muted mt-4 leading-relaxed">Expect xcm 1.6.0 on Windows. <code>update-cli</code> updates this helper; <code>update</code> updates the XCross engine. New here? Use the <a href="#install" class="text-sky-300 underline">one-line installer</a>. <code>download all</code> opens guided setup; obtain Xcode.xip manually from Apple.</p>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-5 mt-5" aria-label="Version 1.6.0 workflows">
+      <article class="liquid-glass min-w-0 rounded-2xl p-6">
+        <p class="text-xs font-mono text-emerald-300 mb-3">FLUTTER / XCROSS</p>
+        <h3 class="text-lg text-white mb-3">Bring your environment file</h3>
+        <pre class="overflow-x-auto text-xs sm:text-sm font-mono text-sky-300 pb-2"><code>xcm init flutter
+xcm build --release --dart-define-from-file="C:\config\env.json"
+xcm run --dart-define-from-file=env.json</code></pre>
+        <p class="text-xs text-dark-muted leading-relaxed mt-3">Use a JSON or .env file by name, project-relative path or absolute path. Compatible Windows Swift and XCross SDK installations are reused. File values are not displayed.</p>
+      </article>
+      <article class="liquid-glass min-w-0 rounded-2xl p-6">
+        <p class="text-xs font-mono text-amber-300 mb-3">NATIVE SWIFT IOS / XTOOL</p>
+        <h3 class="text-lg text-white mb-3">Prepare, check, build and run</h3>
+        <pre class="overflow-x-auto text-xs sm:text-sm font-mono text-sky-300 pb-2"><code>xcm init swift-ios
+xcm xtool doctor --build
+xcm build --configuration release
+xcm xtool init
+xcm run --configuration release</code></pre>
+        <p class="text-xs text-dark-muted leading-relaxed mt-3">Requires Package.swift + xtool.yml. Reuses a local Xcode.xip and existing compatible xtool SDK. WSL needs Swift Linux separately; Apple login is needed for signing and installation.</p>
+      </article>
     </div>
     <aside class="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-6">
       <h3 class="text-white font-medium mb-2">Install Koda.ipa with your saved identity</h3>
-      <p class="text-sm text-dark-muted leading-relaxed mb-4">Already compiled does not mean signed for your iPhone. Version 1.5.4 reuses your existing Windows XCross session to provision, re-sign and install an ad-hoc IPA. No zsign or manual P12 is needed. Use Install IPA; xtool and manual signing remain advanced alternatives.</p>
+      <p class="text-sm text-dark-muted leading-relaxed mb-4">Installation follows project context: Flutter uses XCross and native iOS uses xtool. For a standalone IPA with a saved Windows XCross identity, unsigned/ad-hoc copies can use that identity. Use --resign to explicitly provision, re-sign and install a temporary copy with xtool; iOS validates device eligibility.</p>
       <pre class="overflow-x-auto text-xs sm:text-sm font-mono text-sky-300 pb-2"><code>xcm download ipa --repo Ivorisnoob/iKoda --asset Koda.ipa --output .\Koda.ipa</code></pre>
       <pre class="overflow-x-auto text-xs sm:text-sm font-mono text-sky-300 pb-2 mt-4"><code>xcm init ipa
 xcm install ".\Koda.ipa"</code></pre>
-      <p class="text-xs text-dark-muted mt-3">Init reuses XCross, its cached identity and the existing Windows USB connection. Apple login explains when to type your email, hidden password and 2FA code, and when to press Enter. Run <code>xcm init ipa --check</code> to diagnose without setup changes.</p>
-      <p class="text-xs text-dark-muted mt-3">Already authenticated with XCross? No new Apple login or WSL setup is needed. The original IPA stays unchanged and a signed copy is saved. Apple account limits and extension compatibility still apply. Koda v0.4 was signed and installed over USB with both extensions; playback was not tested.</p>
+      <p class="text-xs text-dark-muted mt-3">For this standalone IPA workflow, init can reuse XCross, its cached identity and the existing Windows USB connection. Apple login explains when to type your email, hidden password and 2FA code, and when to press Enter. Run <code>xcm init ipa --check</code> to diagnose without setup changes.</p>
+      <p class="text-xs text-dark-muted mt-3">With a saved XCross identity and --backend xcross, no second Apple login or WSL setup is needed. The original IPA stays unchanged and a signed copy is saved. Apple account limits and extension compatibility still apply. Koda v0.4 was signed and installed over USB with both extensions; playback was not tested.</p>
     </aside>
   </section>
 
@@ -1066,12 +1089,100 @@ xcm install ".\Koda.ipa"</code></pre>
     <!-- Commands grid -->
     <div class="liquid-glass rounded-3xl p-6 sm:p-8 max-w-[960px] mx-auto shadow-term">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5" id="commandsGrid">
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="daily toolchain">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm init flutter</div><div class="text-[11px] text-dark-muted mt-1">Prepare Flutter with XCross; reuse compatible Windows tools and SDK</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm init flutter&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm init flutter">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift toolchain daily">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm init swift-ios</div><div class="text-[11px] text-dark-muted mt-1">Prepare native iOS: WSL, Swift Linux, xtool and Darwin SDK</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm init swift-ios&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm init swift-ios">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift diag">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm init swift-ios --check</div><div class="text-[11px] text-dark-muted mt-1">Read-only Swift iOS environment checks</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm init swift-ios --check&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm init swift-ios --check">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift toolchain">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm init swift-ios --xip &quot;C:\Downloads\Xcode.xip&quot;</div><div class="text-[11px] text-dark-muted mt-1">Import an explicit local Xcode archive for xtool</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm init swift-ios --xip \&quot;C:\\Downloads\\Xcode.xip\&quot;&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm init swift-ios --xip &quot;C:\Downloads\Xcode.xip&quot;">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="daily ipa">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm build --release --dart-define-from-file=&quot;C:\config\env.json&quot;</div><div class="text-[11px] text-dark-muted mt-1">Build Flutter IPA with an absolute environment-file path</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm build --release --dart-define-from-file=\&quot;C:\\config\\env.json\&quot;&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm build --release --dart-define-from-file=&quot;C:\config\env.json&quot;">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="daily">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm run --dart-define-from-file=env.json</div><div class="text-[11px] text-dark-muted mt-1">Run Flutter with an environment file relative to its project</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm run --dart-define-from-file=env.json&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm run --dart-define-from-file=env.json">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="ipa daily">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm ipa build --dart-define-from-file env.json</div><div class="text-[11px] text-dark-muted mt-1">Flutter IPA build; separate-value file syntax also works</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm ipa build --dart-define-from-file env.json&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm ipa build --dart-define-from-file env.json">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="diag system">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm check-updates</div><div class="text-[11px] text-dark-muted mt-1">Check XCross and xtool releases without installing updates</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm check-updates&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm check-updates">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift diag system">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool check-updates</div><div class="text-[11px] text-dark-muted mt-1">Compare the installed xtool SHA256 with the latest official release</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool check-updates&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool check-updates">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift toolchain system">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool update</div><div class="text-[11px] text-dark-muted mt-1">Download and verify the latest xtool AppImage</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool update&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool update">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift diag">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool doctor --build</div><div class="text-[11px] text-dark-muted mt-1">Check Swift Linux and Darwin SDK without Apple login or iPhone</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool doctor --build&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool doctor --build">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift signing">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool init</div><div class="text-[11px] text-dark-muted mt-1">Prepare xtool Apple login and iPhone connection</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool init&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool init">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift signing">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool auth --refresh</div><div class="text-[11px] text-dark-muted mt-1">Explicitly renew the saved xtool Apple session</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool auth --refresh&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool auth --refresh">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift signing diag">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool connect-usb</div><div class="text-[11px] text-dark-muted mt-1">Configure the Windows/WSL iPhone relay; requests UAC</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool connect-usb&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool connect-usb">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift signing system">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool disconnect-usb</div><div class="text-[11px] text-dark-muted mt-1">Remove the relay and its firewall rule</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool disconnect-usb&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool disconnect-usb">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift diag">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool devices</div><div class="text-[11px] text-dark-muted mt-1">List iPhones visible in WSL</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool devices&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool devices">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift toolchain diag">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool sdk --status</div><div class="text-[11px] text-dark-muted mt-1">Show the installed xtool Darwin SDK status</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool sdk --status&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool sdk --status">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift toolchain">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool sdk --update</div><div class="text-[11px] text-dark-muted mt-1">Run xtool SDK update for its installed Darwin SDK</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool sdk --update&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool sdk --update">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift toolchain">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool sdk &quot;C:\Downloads\Xcode.xip&quot;</div><div class="text-[11px] text-dark-muted mt-1">Import an existing Xcode archive into the xtool SDK</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool sdk \&quot;C:\\Downloads\\Xcode.xip\&quot;&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool sdk &quot;C:\Downloads\Xcode.xip&quot;">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift daily ipa">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool build --project &quot;C:\repos\ios-app&quot; --configuration release</div><div class="text-[11px] text-dark-muted mt-1">Build a native Swift iOS IPA with xtool explicitly</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool build --project \&quot;C:\\repos\\ios-app\&quot; --configuration release&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool build --project &quot;C:\repos\ios-app&quot; --configuration release">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift daily signing">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm xtool run --project &quot;C:\repos\ios-app&quot; --configuration release</div><div class="text-[11px] text-dark-muted mt-1">Build, sign, install and run native Swift iOS</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm xtool run --project \&quot;C:\\repos\\ios-app\&quot; --configuration release&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm xtool run --project &quot;C:\repos\ios-app&quot; --configuration release">Copy</button>
+        </div>
+        <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="ipa signing">
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm install app.ipa --resign</div><div class="text-[11px] text-dark-muted mt-1">Explicitly re-sign a temporary IPA copy with xtool and install</div></div>
+          <button type="button" onclick="copySpecificCmd(&quot;xcm install app.ipa --resign&quot;,this)" class="shrink-0 p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xcm install app.ipa --resign">Copy</button>
+        </div>
         <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="daily ipa swift toolchain">
           <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm init</div><div class="text-[11px] text-dark-muted mt-1">One preparation assistant; run only missing steps</div></div>
           <button type="button" onclick="copySpecificCmd('xcm init',this)" class="p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy init command">Copy</button>
         </div>
         <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="ipa signing swift">
-          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm install Koda.ipa --backend xtool</div><div class="text-[11px] text-dark-muted mt-1">Optional alternative with an independent WSL session</div></div>
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm install Koda.ipa --backend xtool</div><div class="text-[11px] text-dark-muted mt-1">Native iOS backend; uses its independent Apple session in WSL</div></div>
           <button type="button" onclick="copySpecificCmd('xcm install Koda.ipa --backend xtool',this)" class="p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xtool IPA install command">Copy</button>
         </div>
         <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift toolchain">
@@ -1083,7 +1194,7 @@ xcm install ".\Koda.ipa"</code></pre>
           <button type="button" onclick="copySpecificCmd('xcm xtool doctor',this)" class="p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy xtool diagnostics command">Copy</button>
         </div>
         <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift daily">
-          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm build --configuration release</div><div class="text-[11px] text-dark-muted mt-1">Build the selected Swift package on Windows</div></div>
+          <div class="min-w-0"><div class="font-mono text-xs text-sky-400 font-semibold break-words">xcm build --configuration release</div><div class="text-[11px] text-dark-muted mt-1">Native iOS via xtool; plain SwiftPM packages build on Windows</div></div>
           <button type="button" onclick="copySpecificCmd('xcm build --configuration release',this)" class="p-1.5 rounded-lg bg-white/10 text-xs" aria-label="Copy Swift build command">Copy</button>
         </div>
         <div class="cmd-item p-3 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between gap-3" data-category="swift daily">

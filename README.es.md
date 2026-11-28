@@ -1,4 +1,4 @@
-# XCross CLI (xcm) v1.5.4 para Windows
+# XCross CLI (xcm) v1.6.0 para Windows
 
 ![XCross CLI logo](assets/logo.svg)
 
@@ -79,9 +79,9 @@ Una firma presente no demuestra vigencia, confianza ni permiso para ese iPhone:
 iOS realiza la validacion final. No se reemplaza automaticamente una firma
 existente tras cualquier error de instalacion; el log indica el siguiente paso.
 
-En 1.5.4 se restaura la lista completa en el menu, `xcm help` y la paleta `/`.
-`init` es una opcion adicional. El logo de texto XCM aparece tambien en terminales
-compactos y en la ayuda; las opciones se paginan cuando falta espacio.
+La version 1.6.0 incorpora preparacion de Swift iOS con xtool, archivos de
+variables para Flutter, reutilizacion del SDK y comprobacion de actualizaciones.
+La web, `xcm help` y la paleta `/` incluyen los nuevos comandos.
 
 ## Ya tienes XCross preparado: instala directamente
 

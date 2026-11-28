@@ -1,4 +1,4 @@
-# XCross CLI (xcm) v1.5.4
+# XCross CLI (xcm) v1.6.0
 
 ![XCross CLI logo](assets/logo.svg)
 
@@ -56,9 +56,9 @@ Existing signatures are preserved. To provision and re-sign a temporary copy
 with xtool, use `xcm install App.ipa --resign [--udid UDID]`. iOS performs final
 signature and device authorization validation. The original IPA is preserved.
 
-Version 1.5.4 restores the complete main menu, help and `/` command palette.
-`init` remains an additional option. The original XCM text logo appears in compact
-terminals and help too; menu pagination reserves room for it.
+Version 1.6.0 adds native iOS preparation with xtool, Flutter environment-file
+paths, SDK reuse and release checks. The website command explorer, terminal help
+and `/` command palette include the new workflows.
 
 ## XCross is already set up: install directly
 
@@ -85,7 +85,7 @@ xcm install ".\Koda.ipa"
 ```
 
 `init` detects the current project or remembers the selected workflow. Without
-context it offers IPA installation, Flutter iOS and local Swift. Use `xcm init ipa`
+context it offers IPA installation, Flutter iOS, local Swift and Swift iOS with xtool. Use `xcm init ipa`
 for Koda: it checks XCross, its saved identity, signing tools and the USB iPhone,
 asking for Apple login only without a saved identity. It does not install the app
 or download Swift Linux/an SDK for an existing IPA. `xcm init ipa --check` diagnoses
