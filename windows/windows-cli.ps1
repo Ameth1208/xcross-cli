@@ -672,6 +672,7 @@ function Test-XcrossSavedIdentity {
 }
 
 function Test-IpaEnvironment {
+    if ((Get-ProjectIpaBackend) -eq 'xtool') { return (Invoke-XtoolCommand -Arguments @('doctor')) }
     Write-Title (Msg 'Doctor: IPA installation (XCross)' 'Doctor: instalacion de IPA (XCross)')
     $ok = $true
     foreach ($tool in @('xcross','git','pymobiledevice3')) {
@@ -689,6 +690,23 @@ function Test-IpaEnvironment {
     else { Write-Fail (Msg 'No USB iPhone: connect, unlock and accept Trust.' 'No hay iPhone USB: conecta, desbloquea y acepta Confiar.'); $ok = $false }
     if ($ok) { Write-Ok (Msg 'Ready for xcm install "app.ipa". Apple validates provisioning during installation.' 'Preparado para xcm install "app.ipa". Apple valida el aprovisionamiento al instalar.') }
     return $ok
+}
+
+function Get-ProjectIpaBackend {
+    # Source/project context determines the backend; an arbitrary IPA does not
+    # reliably identify the framework from which it was compiled.
+    foreach ($path in @($script:ProjectOverride, (Get-Location).Path)) {
+        $kind = Get-ProjectKind $path
+        if ($kind -eq 'flutter') { return 'xcross' }
+        if ($kind -in @('xtool','xcode')) { return 'xtool' }
+        if ($kind -eq 'swift') { return 'auto' }
+    }
+    if ($script:Settings.SetupWorkflow -eq 'swift-ios') { return 'xtool' }
+    if ($script:Settings.SetupWorkflow -eq 'flutter') { return 'xcross' }
+    $kind = Get-ProjectKind $script:Settings.FlutterProject
+    if ($kind -eq 'flutter') { return 'xcross' }
+    if ($kind -in @('xtool','xcode')) { return 'xtool' }
+    return 'auto'
 }
 
 function Get-ReleaseIpa {
@@ -1028,6 +1046,7 @@ function Invoke-IpaCommand {
                 if ($backend -notin @('auto','xcross','xtool')) { throw 'Usa --backend auto|xcross|xtool.' }
                 if ($options['--resign'] -and $backend -eq 'xcross') { throw 'Usa --resign con --backend auto o xtool para reemplazar una firma existente.' }
                 if ($options['--resign']) { $backend = 'xtool' }
+                if ($backend -eq 'auto') { $backend = Get-ProjectIpaBackend }
                 if ($backend -eq 'auto' -and $report.signature -in @('missing','adhoc') -and -not (Test-XcrossSavedIdentity)) {
                     $backend = 'xtool'
                 }
@@ -1056,7 +1075,10 @@ function Invoke-IpaCommand {
                 $udid = if ($device.UniqueDeviceID) { $device.UniqueDeviceID } else { $device.Identifier }
                 if (-not $udid) { throw 'No se pudo determinar el UDID.' }
                 Write-Host "$($device.DeviceName) | $udid"
-                if ($report.signature -in @('missing','adhoc')) { $ok = Install-NativeIpa -Path $ipa -Udid $udid -ResignAdhoc:($report.signature -eq 'adhoc') }
+                if ($report.signature -in @('missing','adhoc')) {
+                    if ($backend -eq 'xcross' -and -not (Test-XcrossSavedIdentity) -and -not (Connect-AppleId)) { return $false }
+                    $ok = Install-NativeIpa -Path $ipa -Udid $udid -ResignAdhoc:($report.signature -eq 'adhoc')
+                }
                 else { $ok = Invoke-IpaProcess 'pymobiledevice3' @('apps','install','--udid',$udid,'--streaming',$ipa) }
                 if (-not $ok -and $report.signature -eq 'present') {
                     Write-Warn 'La firma presente no garantiza instalacion. Para aprovisionar y firmar otra copia: xcm install RUTA.ipa --resign [--udid UDID]. Revisa primero el error del log.'
@@ -1406,7 +1428,11 @@ function Initialize-Xcm {
         if ($mode -eq '__back__') { return $false }
     }
     Write-Title "Init / $mode"
-    if (-not $check) { $script:Settings.SetupWorkflow = $mode; Save-Settings }
+    if (-not $check) {
+        $ipaBackend = Get-ProjectIpaBackend
+        $script:Settings.SetupWorkflow = if ($mode -eq 'ipa' -and $ipaBackend -eq 'xtool') { 'swift-ios' } else { $mode }
+        Save-Settings
+    }
     switch ($mode) {
         'swift-ios' {
             if ($check) { return (Invoke-XtoolCommand -Arguments @('doctor','--build')) }
@@ -1416,6 +1442,7 @@ function Initialize-Xcm {
         }
         'ipa' {
             if ($check) { return (Test-IpaEnvironment) }
+            if ((Get-ProjectIpaBackend) -eq 'xtool') { return (Invoke-XtoolCommand -Arguments @('init')) }
             if (-not (Test-Tool 'xcross') -and -not (Install-Xcross)) { return $false }
             if (-not (Test-XcrossSavedIdentity) -and -not (Connect-AppleId)) { return $false }
             return (Test-IpaEnvironment)

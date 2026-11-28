@@ -4,6 +4,13 @@
 
 ## Variables de entorno, Swift iOS y diagnostico (Windows)
 
+La seleccion automatica respeta el proyecto: Flutter usa XCross; las apps Swift
+iOS usan xtool. Esto incluye build/run y la instalacion, preparacion y diagnostico
+de IPA cuando existe contexto de proyecto o un flujo recordado. Una IPA aislada
+no identifica de forma fiable su framework; puedes elegir `--backend xtool` o
+`--backend xcross` explicitamente. Un paquete Swift para Windows sigue usando
+Swift local; una app iOS necesita `Package.swift` y `xtool.yml` para compilar.
+
 Build y run aceptan archivos `.json` o `.env` por nombre, ruta relativa al
 proyecto o ruta absoluta. Si no indicas un archivo, xcm pregunta si tienes
 variables de entorno. La ruta se pasa a XCross sin leer ni mostrar sus valores.

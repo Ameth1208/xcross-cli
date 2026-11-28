@@ -4,6 +4,12 @@
 
 ## Environment files and Swift iOS setup on Windows
 
+Automatic backend selection follows project context: Flutter uses XCross and
+native Swift iOS apps use xtool, including IPA installation, setup and diagnostics.
+For an IPA without source context, select `--backend xtool|xcross` explicitly
+when needed. Windows Swift packages still use local Swift; iOS source builds
+require `Package.swift` and `xtool.yml`.
+
 Build and run accept `--dart-define-from-file=env.json` or a separate path
 argument, including absolute paths with spaces. Relative paths resolve from the
 project. Without that option, xcm asks whether you have an environment file.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Apply project-based backend selection to IPA installation, initialization and
+  diagnostics: Flutter uses XCross, native iOS uses xtool. Explicit overrides remain.
+
 - Reuse the Windows Swift installation and matching XCross SDK during Flutter
   preparation, and discover existing local Xcode archives for xtool SDK setup.
 - Preserve terminal interaction for Swiftly/sudo preparation and xtool install
