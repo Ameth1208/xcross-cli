@@ -2,8 +2,8 @@
 
 ## 1.6.0 — Flutter environment files and native Swift iOS workflows
 
-- Isolate cross-build pkg-config discovery from Linux host library directories,
-  while honoring an explicitly configured cross pkg-config directory.
+- Supply SDK-only zlib pkg-config metadata for iOS builds so SwiftPM does not
+  inject Linux library paths, while honoring explicit caller search paths.
 
 - Synchronize the public website, Windows CLI version, bilingual documentation,
   help and command palette; fix help parameter binding.

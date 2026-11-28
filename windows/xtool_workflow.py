@@ -61,6 +61,17 @@ if [ "${1:-}" = dev ] && { [ "${2:-}" = build ] || [ "${2:-}" = run ]; }; then
     # Honor an explicitly configured cross pkg-config directory when provided.
     mkdir -- "$shim/pkgconfig"
     export PKG_CONFIG_LIBDIR="${PKG_CONFIG_LIBDIR:-$shim/pkgconfig}"
+    # SwiftPM parses .pc files itself and still searches host defaults despite
+    # PKG_CONFIG_LIBDIR. iOS supplies zlib through the selected SDK; do not add
+    # a Linux -L path. An explicit caller configuration takes precedence.
+    cat > "$shim/pkgconfig/zlib.pc" <<'XCM_ZLIB_PC'
+Name: zlib
+Description: zlib supplied by the iOS SDK
+Version: 1.2.0
+Libs: -lz
+Cflags:
+XCM_ZLIB_PC
+    export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$shim/pkgconfig"
     cat > "$shim/swift" <<'XCM_SWIFT_SHIM'
 #!/usr/bin/env bash
 set -eu
