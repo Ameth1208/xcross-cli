@@ -79,6 +79,17 @@ if [ "${1:-}" = build ] && [ "$frozen" = true ] && [ -d "$package" ]; then
         cp --update=none -- "$XCM_BUILD_ROOT/Package.resolved" "$resolved_package/Package.resolved"
         echo '[OK] Package.resolved transferido al builder temporal de xtool; se conservan las revisiones fijadas.' >&2
     fi
+    # SwiftPM configuration is per package. Preserve the root's mirror mapping
+    # too, so a generated package does not switch back to upstream URLs.
+    mirrors="$XCM_BUILD_ROOT/.swiftpm/configuration/mirrors.json"
+    if [ "$resolved_package" = "$XCM_BUILD_ROOT/xtool/.xtool-tmp" ] && [ -f "$mirrors" ]; then
+        configuration="$resolved_package/.swiftpm/configuration"
+        if [ ! -L "$resolved_package/.swiftpm" ] && [ ! -L "$configuration" ] &&
+            [ ! -e "$configuration/mirrors.json" ] && [ ! -L "$configuration/mirrors.json" ]; then
+            mkdir -p -- "$configuration"
+            cp --update=none -- "$mirrors" "$configuration/mirrors.json"
+        fi
+    fi
 fi
 exec "$XCM_REAL_SWIFT" "$@"
 XCM_SWIFT_SHIM
