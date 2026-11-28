@@ -48,6 +48,46 @@ else
 fi
 cd "$1"
 shift
+if [ "${1:-}" = dev ] && { [ "${2:-}" = build ] || [ "${2:-}" = run ]; }; then
+    # xtool recreates its builder directory after planning, then invokes Swift
+    # with automatic resolution disabled. Seed its lock at that invocation,
+    # rather than before xtool deletes the directory (upstream issue #290).
+    export XCM_BUILD_ROOT="$(pwd -P)"
+    export XCM_REAL_SWIFT="$(command -v swift)"
+    shim=$(mktemp -d)
+    trap 'rm -rf -- "$shim"' EXIT
+    cat > "$shim/swift" <<'XCM_SWIFT_SHIM'
+#!/usr/bin/env bash
+set -eu
+package='.'
+previous=''
+frozen=false
+for argument in "$@"; do
+    if [ "$previous" = --package-path ]; then package="$argument"; fi
+    case "$argument" in
+        --package-path=*) package="${argument#--package-path=}" ;;
+        --disable-automatic-resolution|--force-resolved-versions|--only-use-versions-from-resolved-file) frozen=true ;;
+    esac
+    previous="$argument"
+done
+if [ "${1:-}" = build ] && [ "$frozen" = true ] && [ -d "$package" ]; then
+    resolved_package=$(cd -- "$package" && pwd -P)
+    if [ "$resolved_package" = "$XCM_BUILD_ROOT/xtool/.xtool-tmp" ] &&
+        [ -f "$XCM_BUILD_ROOT/Package.resolved" ] &&
+        [ ! -e "$resolved_package/Package.resolved" ] &&
+        [ ! -L "$resolved_package/Package.resolved" ]; then
+        cp --update=none -- "$XCM_BUILD_ROOT/Package.resolved" "$resolved_package/Package.resolved"
+        echo '[OK] Package.resolved transferido al builder temporal de xtool; se conservan las revisiones fijadas.' >&2
+    fi
+fi
+exec "$XCM_REAL_SWIFT" "$@"
+XCM_SWIFT_SHIM
+    chmod 755 "$shim/swift"
+    export PATH="$shim:$PATH"
+    # Keep the launcher alive so its EXIT trap removes only the temporary shim.
+    env APPIMAGE_EXTRACT_AND_RUN=1 "$tool" "$@"
+    exit $?
+fi
 exec env APPIMAGE_EXTRACT_AND_RUN=1 "$tool" "$@"
 '''
 

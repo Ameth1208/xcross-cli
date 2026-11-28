@@ -11,6 +11,10 @@ no identifica de forma fiable su framework; puedes elegir `--backend xtool` o
 `--backend xcross` explicitamente. Un paquete Swift para Windows sigue usando
 Swift local; una app iOS necesita `Package.swift` y `xtool.yml` para compilar.
 
+Si xtool genera su builder sin `Package.resolved`, xcm transfiere el lock existente
+del proyecto justo antes de la compilacion con resolucion deshabilitada. Conserva
+las revisiones fijadas y no modifica el lock original ni las fuentes de la app.
+
 Build y run aceptan archivos `.json` o `.env` por nombre, ruta relativa al
 proyecto o ruta absoluta. Si no indicas un archivo, xcm pregunta si tienes
 variables de entorno. La ruta se pasa a XCross sin leer ni mostrar sus valores.

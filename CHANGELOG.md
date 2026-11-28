@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Seed xtool's generated builder with the project's existing Package.resolved
+  immediately before its frozen Swift build, preserving dependency revisions and
+  avoiding the missing-lockfile failure with branch dependencies (xtool #290).
+
 - Apply project-based backend selection to IPA installation, initialization and
   diagnostics: Flutter uses XCross, native iOS uses xtool. Explicit overrides remain.
 

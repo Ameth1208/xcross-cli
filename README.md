@@ -10,6 +10,10 @@ For an IPA without source context, select `--backend xtool|xcross` explicitly
 when needed. Windows Swift packages still use local Swift; iOS source builds
 require `Package.swift` and `xtool.yml`.
 
+For xtool versions that omit the builder lockfile, xcm copies the root
+`Package.resolved` into the generated builder immediately before its frozen
+Swift build. Dependency revisions and the original lockfile remain unchanged.
+
 Build and run accept `--dart-define-from-file=env.json` or a separate path
 argument, including absolute paths with spaces. Relative paths resolve from the
 project. Without that option, xcm asks whether you have an environment file.
