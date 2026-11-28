@@ -20,8 +20,14 @@ import zipfile
 from ipa_inspect import inspect_ipa
 
 
+SWIFT_ENV = r'''
+if [ -f "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh" ]; then
+    . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
+fi
+'''
+
 # All user data travels as positional arguments, never as shell source.
-LAUNCH = r'''
+LAUNCH = SWIFT_ENV + r'''
 set -eu
 # Prefer an explicitly selected usbmuxd socket. Otherwise reuse the Windows
 # Apple Mobile Device Service when connect-usb configured the WSL-only relay.
@@ -58,13 +64,49 @@ mv -f -- "$stage" "$target/xtool"
 printf 'Instalado: %s/xtool\n' "$target"
 '''
 
+INSTALL_SWIFT = SWIFT_ENV + r'''
+set -eu
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+if ! command -v curl >/dev/null 2>&1 || ! command -v gpg >/dev/null 2>&1; then
+    if ! command -v apt-get >/dev/null 2>&1; then
+        echo 'Instala curl, GPG y certificados CA en tu distribucion para continuar.' >&2
+        exit 1
+    fi
+    if [ "$(id -u)" -eq 0 ]; then
+        apt-get update
+        apt-get install -y curl gnupg ca-certificates
+    else
+        sudo apt-get update
+        sudo apt-get install -y curl gnupg ca-certificates
+    fi
+fi
+if ! command -v swiftly >/dev/null 2>&1; then
+    arch=$(uname -m)
+    case "$arch" in x86_64|aarch64) ;; *) echo 'Arquitectura no soportada'; exit 1;; esac
+    curl -fL --proto '=https' "https://download.swift.org/swiftly/linux/swiftly-$arch.tar.gz" -o "$stage/swiftly.tar.gz"
+    tar -xzf "$stage/swiftly.tar.gz" -C "$stage"
+    "$stage/swiftly" init --assume-yes --skip-install
+    . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
+fi
+swiftly install 6.4 --use --assume-yes --post-install-file="$stage/dependencies.sh"
+if [ -s "$stage/dependencies.sh" ]; then
+    if [ "$(id -u)" -eq 0 ]; then
+        bash "$stage/dependencies.sh"
+    else
+        sudo bash "$stage/dependencies.sh"
+    fi
+fi
+swift --version
+'''
+
 
 class XtoolError(Exception):
     pass
 
 
 class Wsl:
-    def __init__(self, distro=None):
+    def __init__(self, distro=None, bootstrap=False):
         executable = shutil.which("wsl.exe")
         if not executable:
             raise XtoolError("Falta WSL. Instala una distribucion Linux con wsl --install y reinicia si Windows lo solicita.")
@@ -73,7 +115,16 @@ class Wsl:
         if distro:
             self.prefix += ["--distribution", distro]
         self.prefix += ["--exec"]
-        self.capture(["true"])
+        try:
+            self.capture(["true"])
+        except XtoolError as error:
+            if not bootstrap:
+                raise XtoolError(f"WSL no esta listo: {error}. Ejecuta xcm init swift-ios.") from error
+            # Installing a distro may require UAC, reboot and first-run user
+            # creation. Never pretend those OS steps completed successfully.
+            print("Preparando WSL/Ubuntu. Windows puede pedir permisos o reinicio.", flush=True)
+            code = subprocess.run([executable, "--install", "--distribution", distro or "Ubuntu-24.04", "--no-launch"]).returncode
+            raise XtoolError(f"Preparacion WSL termino con codigo {code}. Abre la distribucion para crear tu usuario, reinicia si Windows lo solicita y repite xcm init swift-ios.") from error
 
     def capture(self, args, timeout=30):
         result = subprocess.run(self.prefix + list(args), capture_output=True, timeout=timeout)
@@ -85,6 +136,9 @@ class Wsl:
 
     def path(self, path):
         return self.capture(["wslpath", "-a", "-u", str(Path(path).resolve())])
+
+    def shell(self, script, timeout=30):
+        return self.capture(["bash", "-lc", SWIFT_ENV + script], timeout=timeout)
 
     def command(self, args, cwd="/tmp"):
         return self.prefix + ["bash", "-lc", LAUNCH, "xcm-xtool", cwd] + list(args)
@@ -130,7 +184,7 @@ class Wsl:
                     raise
 
 
-def install_tool(wsl):
+def latest_asset(wsl):
     arch = wsl.capture(["uname", "-m"])
     if arch not in ("x86_64", "aarch64"):
         raise XtoolError(f"Arquitectura WSL no soportada: {arch}")
@@ -145,6 +199,28 @@ def install_tool(wsl):
     url = asset["browser_download_url"]
     if not url.startswith("https://github.com/xtool-org/xtool/releases/download/"):
         raise XtoolError("URL de descarga inesperada.")
+    return release, asset, arch
+
+
+def check_updates(wsl):
+    release, asset, _ = latest_asset(wsl)
+    # Compare bytes, not a guessed version flag. Both managed and PATH installs
+    # are supported, and an unknown/unavailable release is never called current.
+    output = wsl.shell(r'''
+set -eu
+tool="$HOME/.local/share/xcross-cli/xtool"
+if [ ! -x "$tool" ]; then tool=$(command -v xtool); fi
+sha256sum -- "$tool"
+''')
+    current = output.split()[0].lower() == asset["digest"][7:].lower()
+    print(f"[{'OK' if current else '!'}] xtool: ultima release {release['tag_name']}; "
+          + ("binario actualizado" if current else "actualizacion disponible: xcm xtool update"), flush=True)
+    return 0 if current else 1
+
+
+def install_tool(wsl):
+    release, asset, arch = latest_asset(wsl)
+    name, url = asset["name"], asset["browser_download_url"]
     print(f"Descargando xtool {release['tag_name']} / {arch} ({asset['size'] // 1048576} MiB)...", flush=True)
     with tempfile.TemporaryDirectory(prefix="xcm-xtool-") as folder:
         archive = Path(folder) / name
@@ -165,25 +241,83 @@ def install_tool(wsl):
     print('Siguiente paso: xcm init ipa. Despues: xcm install "Koda.ipa"', flush=True)
 
 
-def doctor(wsl):
+def require_build_environment(wsl):
+    try:
+        swift = wsl.shell("swift --version")
+    except XtoolError as error:
+        raise XtoolError("Falta Swift Linux ejecutable: ejecuta xcm init swift-ios. " + str(error)) from error
+    version = re.search(r"Swift version (\d+)\.(\d+)", swift)
+    if not version or tuple(map(int, version.groups())) < (6, 4):
+        raise XtoolError("Se necesita Swift Linux 6.4+: ejecuta xcm init swift-ios.")
+    print("[OK] " + swift.splitlines()[0], flush=True)
+    sdks = wsl.shell("swift sdk list")
+    if not any(line.strip() == "darwin" for line in sdks.splitlines()):
+        raise XtoolError("Falta SDK Darwin en Swift Linux. Ejecuta xcm init swift-ios --xip RUTA-Xcode.xip.")
+    print("[OK] SDK Darwin registrado en Swift Linux (la compilacion valida compatibilidad).", flush=True)
+    status = wsl.xtool_capture(["sdk", "status"]).strip()
+    print("SDK xtool: " + status, flush=True)
+    if "not installed" in status.lower():
+        raise XtoolError("xtool no reconoce su SDK. Ejecuta xcm init swift-ios --xip RUTA-Xcode.xip.")
+
+
+def prepare_build(wsl, xip=None):
+    try:
+        swift = wsl.shell("swift --version")
+        match = re.search(r"Swift version (\d+)\.(\d+)", swift)
+        compatible = match and tuple(map(int, match.groups())) >= (6, 4)
+    except XtoolError:
+        compatible = False
+    if not compatible:
+        code = subprocess.run(wsl.prefix + ["bash", "-lc", INSTALL_SWIFT]).returncode
+        if code:
+            raise XtoolError("No se pudo instalar Swift Linux; revisa las dependencias indicadas por Swiftly.")
+    try:
+        wsl.xtool_capture(["--help"])
+    except XtoolError as error:
+        if "Falta xtool en WSL" not in str(error):
+            raise
+        install_tool(wsl)
+    sdks = wsl.shell("swift sdk list")
+    if xip or "darwin" not in sdks.splitlines():
+        if not xip:
+            value = input("Ruta Windows a Xcode.xip (descargado de Apple): ").strip().strip('"')
+            xip = Path(value) if value else None
+        if not xip or xip.suffix.lower() != ".xip" or not xip.is_file():
+            raise XtoolError("Selecciona un Xcode.xip existente descargado de Apple.")
+        code = wsl.run(["sdk", "install", wsl.path(xip)])
+        if code:
+            return code
+    require_build_environment(wsl)
+    return check_updates(wsl)
+
+
+def doctor(wsl, build=False):
     print("[OK] WSL disponible", flush=True)
     wsl.xtool_capture(["--help"])
     print("[OK] xtool ejecutable (sin necesitar FUSE)", flush=True)
+    try:
+        updated = check_updates(wsl)
+    except (XtoolError, OSError, ValueError, KeyError) as error:
+        print(f"[!] No se pudo verificar la release de xtool: {error}", flush=True)
+        updated = 1
+    if build:
+        require_build_environment(wsl)
+        return updated
     authenticated = "Logged in" in wsl.xtool_capture(["auth", "status"])
     print("[OK] Sesion xtool guardada" if authenticated else "[!] Falta sesion: ejecuta xcm init ipa para completar la preparacion.", flush=True)
     # An empty list is not a healthy device connection, even though xtool returns 0.
     devices = wsl.xtool_capture(["devices", "--no-wait"], timeout=30).strip()
     print(devices or "[!] Sin iPhone visible en WSL. Conecta/desbloquea/acepta Confiar y configura USBIPD o el relay usbmuxd.", flush=True)
     try:
-        swift = wsl.capture(["bash", "-lc", "swift --version"], timeout=30)
+        swift = wsl.shell("swift --version", timeout=30)
         print("[OK] Swift Linux: " + swift.splitlines()[0], flush=True)
-        sdks = wsl.capture(["bash", "-lc", "swift sdk list"], timeout=30)
+        sdks = wsl.shell("swift sdk list", timeout=30)
         print("SDKs Swift Linux: " + sdks, flush=True)
     except XtoolError:
         print("[!] Swift Linux/SDK no disponible: necesario para compilar, no para instalar una IPA.", flush=True)
     print("USB WSL: https://learn.microsoft.com/windows/wsl/connect-usb", flush=True)
     visible = re.findall(r"\]:\s*(\S+)\s*$", devices, re.MULTILINE)
-    return 0 if authenticated and visible else 1
+    return 0 if authenticated and visible and not updated else 1
 
 
 def require_auth(wsl):
@@ -275,8 +409,13 @@ def parser():
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("--distro", help="Distribucion WSL; predeterminado: XCM_WSL_DISTRO o la predeterminada de WSL")
     actions = result.add_subparsers(dest="action", required=True)
-    for name in ("install-tool", "setup", "doctor", "devices", "help", "connect-usb", "disconnect-usb"):
+    for name in ("install-tool", "update", "setup", "devices", "help", "connect-usb", "disconnect-usb"):
         actions.add_parser(name)
+    doctor_parser = actions.add_parser("doctor")
+    doctor_parser.add_argument("--build", action="store_true", help="Comprobar Swift y SDK sin requerir Apple ID ni iPhone")
+    actions.add_parser("check-updates")
+    development = actions.add_parser("prepare-build")
+    development.add_argument("--xip", type=Path)
     auth = actions.add_parser("auth")
     auth.add_argument("--mode", choices=("password", "key"), default="password")
     auth.add_argument("--refresh", action="store_true", help="Renovar una sesion guardada explicitamente")
@@ -292,7 +431,10 @@ def parser():
         if operation == "run":
             command.add_argument("--udid")
     sdk = actions.add_parser("sdk")
-    sdk.add_argument("xip", type=Path)
+    sdk.add_argument("xip", type=Path, nargs="?")
+    sdk_mode = sdk.add_mutually_exclusive_group()
+    sdk_mode.add_argument("--status", action="store_true")
+    sdk_mode.add_argument("--update", action="store_true")
     return result
 
 
@@ -310,16 +452,22 @@ def main(argv=None):
         if args.action in ("build", "run"):
             if not (args.project / "Package.swift").is_file() or not (args.project / "xtool.yml").is_file():
                 raise XtoolError("Se requieren Package.swift y xtool.yml. Un .xcodeproj como iKoda necesita adaptacion; no se convierte automaticamente.")
-        wsl = Wsl(args.distro)
+        if args.action == "prepare-build" and args.xip and (args.xip.suffix.lower() != ".xip" or not args.xip.is_file()):
+            raise XtoolError("Selecciona un Xcode.xip existente descargado de Apple.")
+        wsl = Wsl(args.distro, bootstrap=args.action == "prepare-build")
+        if args.action == "prepare-build":
+            return prepare_build(wsl, args.xip)
+        if args.action == "check-updates":
+            return check_updates(wsl)
         if args.action in ("init", "setup"):
             return initialize(wsl, check=getattr(args, "check", False))
-        if args.action == "install-tool":
+        if args.action in ("install-tool", "update"):
             install_tool(wsl)
             return 0
         if args.action in ("connect-usb", "disconnect-usb"):
             return configure_usb(wsl, remove=args.action == "disconnect-usb")
         if args.action == "doctor":
-            return doctor(wsl)
+            return doctor(wsl, build=args.build)
         if args.action == "help":
             return wsl.run(["--help"])
         if args.action == "auth":
@@ -327,10 +475,17 @@ def main(argv=None):
         if args.action == "devices":
             return wsl.run(["devices", "--no-wait"])
         if args.action == "sdk":
-            if args.xip.suffix.lower() != ".xip" or not args.xip.is_file():
+            if args.status or args.update:
+                if args.xip:
+                    raise XtoolError("No combines --status/--update con un Xcode.xip.")
+                return wsl.run(["sdk", "update" if args.update else "status"])
+            if not args.xip or args.xip.suffix.lower() != ".xip" or not args.xip.is_file():
                 raise XtoolError("Selecciona un Xcode.xip existente descargado de Apple.")
             return wsl.run(["sdk", "install", wsl.path(args.xip)])
         if args.action == "install":
+            code = initialize(wsl)
+            if code:
+                return code
             require_auth(wsl)
             require_device(wsl, args.udid)
             print("xtool aprovisionara, reemplazara la firma de la copia temporal e instalara. La IPA original se conserva.", flush=True)
@@ -339,6 +494,7 @@ def main(argv=None):
                 command += ["--udid", args.udid]
             return wsl.run(command, log=True)
         if args.action in ("build", "run"):
+            require_build_environment(wsl)
             command = ["dev", args.action, "--configuration", args.configuration]
             if args.action == "build":
                 command += ["--ipa"]
@@ -348,7 +504,7 @@ def main(argv=None):
                 if args.udid:
                     command += ["--udid", args.udid]
             return wsl.run(command, cwd=wsl.path(args.project), log=True)
-    except (XtoolError, OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.TimeoutExpired) as error:
+    except (XtoolError, OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile, subprocess.TimeoutExpired) as error:
         print(f"[X] xtool: {error}", file=sys.stderr, flush=True)
         return 1
     except KeyboardInterrupt:

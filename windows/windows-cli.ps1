@@ -146,7 +146,7 @@ function Load-Settings {
         $data = Get-Content -LiteralPath $script:SettingsFile -Raw | ConvertFrom-Json
         if ($data.XcodeXip) { $script:Settings.XcodeXip = [string]$data.XcodeXip }
         if ($data.FlutterProject) { $script:Settings.FlutterProject = [string]$data.FlutterProject }
-        if ($data.SetupWorkflow -in @('ipa','flutter','swift')) { $script:Settings.SetupWorkflow = [string]$data.SetupWorkflow }
+        if ($data.SetupWorkflow -in @('ipa','flutter','swift','swift-ios')) { $script:Settings.SetupWorkflow = [string]$data.SetupWorkflow }
         if ($data.BundleIdMode -in @('default', 'original', 'prefixed')) {
             $script:Settings.BundleIdMode = [string]$data.BundleIdMode
         }
@@ -328,15 +328,20 @@ function Select-Xip {
 
 function Install-DarwinSdk {
     Write-Title 'Importar SDK de iOS desde Xcode.xip'
-    if (-not (Check-Swift)) { return }
-    if (-not (Test-Tool 'xcross')) { Write-Fail 'xcross no esta instalado.'; return }
     $xip = Select-Xip
-    if (-not $xip) { return }
+    if (-not $xip) { return $false }
+    $kind = Get-ProjectKind (Get-Location).Path
+    if ($kind -eq 'xtool' -or ($kind -eq 'unknown' -and $script:Settings.SetupWorkflow -eq 'swift-ios')) {
+        return (Invoke-XtoolCommand -Arguments @('sdk',$xip))
+    }
+    if (-not (Check-Swift)) { return $false }
+    if (-not (Test-Tool 'xcross')) { Write-Fail 'xcross no esta instalado.'; return $false }
     Write-Warn 'La extraccion puede requerir varios GB libres y bastante tiempo.'
     Write-Warn 'El SDK queda ligado a la version de Swift activa en este momento.'
     if (Confirm-Yes "Instalar el SDK desde $xip ?") {
-        [void](Invoke-Tool 'xcross' @('sdk', 'install', $xip))
+        return (Invoke-Tool 'xcross' @('sdk', 'install', $xip))
     }
+    return $false
 }
 
 function Get-UsbDevices {
@@ -590,7 +595,7 @@ function Test-ProjectEnvironment {
     $kind = Get-ProjectKind $project
     Write-Title "Doctor: $kind"
     Write-Host $project
-    if ($kind -eq 'xtool') { return (Invoke-XtoolCommand -Arguments @('doctor')) }
+    if ($kind -eq 'xtool') { return (Invoke-XtoolCommand -Arguments @('doctor','--build')) }
     if ($kind -eq 'xcode') { Show-XcodeLimitation; return $false }
     if ($kind -eq 'swift') {
         if (-not (Invoke-Tool 'swift' @('--version'))) { return $false }
@@ -598,7 +603,11 @@ function Test-ProjectEnvironment {
         return (Invoke-Tool 'swift' @('package','--package-path',$project,'dump-package'))
     }
     Push-Location -LiteralPath $project
-    try { return (Invoke-Tool 'xcross' @('flutter','doctor')) }
+    try {
+        $releaseChecked = Invoke-Tool 'xcross' @('update','--check')
+        $projectChecked = Invoke-Tool 'xcross' @('flutter','doctor')
+        return ($releaseChecked -and $projectChecked)
+    }
     finally { Pop-Location }
 }
 
@@ -614,6 +623,8 @@ function Test-XcmEnvironment {
     }
     catch { Write-Fail $_.Exception.Message; $ok = $false }
     if (Test-Tool 'xcross') {
+        if (-not (Invoke-Tool 'xcross' @('update','--check'))) { $ok = $false }
+        if (-not (Invoke-Tool 'swift' @('sdk','list'))) { $ok = $false }
         $configPaths = @((Join-Path $env:APPDATA 'xcross\config.yaml'), (Join-Path $env:APPDATA 'xcross\config.yml'))
         $hasConfig = $env:XCROSS_CONFIG -or @($configPaths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }).Count
         if ($hasConfig) {
@@ -621,7 +632,8 @@ function Test-XcmEnvironment {
         }
         else { Write-Ok (Msg 'No optional XCross config; using PATH discovery.' 'Sin configuracion opcional XCross; se usa PATH.') }
     }
-    Write-Warn (Msg 'Host tools only. For Swift iOS or IPA signing run: xcm xtool doctor. For Flutter iOS run doctor in its project.' 'Solo herramientas del host. Para Swift iOS o firma de IPA usa: xcm xtool doctor. Para Flutter iOS ejecuta doctor en su proyecto.')
+    if (-not (Invoke-XtoolCommand -Arguments @('doctor','--build'))) { $ok = $false }
+    Write-Host 'Flutter: xcm doctor --project RUTA valida SDK, herramientas y proyecto con XCross.'
     return $ok
 }
 
@@ -867,9 +879,9 @@ function Invoke-IpaCommand {
     $operation = $Arguments[0].ToLowerInvariant()
     if ($operation -eq 'logs' -and $Arguments.Count -eq 1) { Show-IpaLog; return $true }
     $allowed = @{
-        build = @('--project','--mode','--target','--flavor')
+        build = @('--project','--mode','--target','--flavor','--dart-define-from-file')
         sign = @('--certificate','--profile','--output','--bundle-id')
-        install = @('--udid','--backend')
+        install = @('--udid','--backend','--resign')
         'install-xtool' = @('--udid')
         inspect = @()
     }
@@ -880,8 +892,24 @@ function Invoke-IpaCommand {
     $inputPath = ''
     for ($i = 1; $i -lt $Arguments.Count; $i++) {
         $arg = $Arguments[$i]
+        if ($operation -eq 'install' -and $arg -eq '--resign') {
+            $options['--resign'] = $true; continue
+        }
+        if ($operation -eq 'build' -and $arg.StartsWith('--dart-define-from-file=')) {
+            if ($options.ContainsKey('--dart-define-from-file')) { Write-Fail 'Archivo de variables repetido.'; return $false }
+            $options['--dart-define-from-file'] = $arg.Substring(24)
+            if (-not $options['--dart-define-from-file']) { Write-Fail 'Falta la ruta del archivo de variables.'; return $false }
+            continue
+        }
+        if ($operation -eq 'build' -and $arg -in @('--debug','--profile','--release','--ipa')) {
+            if ($arg -ne '--ipa') {
+                if ($options.ContainsKey('--mode')) { Write-Fail 'Modo de build repetido.'; return $false }
+                $options['--mode'] = $arg.Substring(2)
+            }
+            continue
+        }
         if ($arg -in $allowed[$operation]) {
-            if ($options.ContainsKey($arg) -or $i + 1 -ge $Arguments.Count -or $Arguments[$i + 1] -like '--*') {
+            if ($options.ContainsKey($arg) -or $i + 1 -ge $Arguments.Count -or [string]::IsNullOrWhiteSpace($Arguments[$i + 1]) -or $Arguments[$i + 1] -like '--*') {
                 Write-Fail "Valor ausente o repetido: $arg"; return $false
             }
             $i++
@@ -908,12 +936,14 @@ function Invoke-IpaCommand {
                 $toolArgs = @('flutter','build','--ipa',"--$mode")
                 if ($options['--target']) { $toolArgs += @('--target', $options['--target']) }
                 if ($options['--flavor']) { $toolArgs += @('--flavor', $options['--flavor']) }
+                $envFile = Resolve-FlutterEnvironment -Project $project -Path $options['--dart-define-from-file']
+                if ($envFile) { $toolArgs += "--dart-define-from-file=$envFile" }
                 Push-Location -LiteralPath $project
                 try { $ok = Invoke-Tool 'xcross' $toolArgs }
                 finally { Pop-Location }
                 if ($ok) {
                     Write-Ok (Msg 'IPA build completed; see the output path above.' 'Compilacion IPA terminada; consulta la ruta indicada arriba.')
-                    Write-Host (Msg 'For USB installation, sign the IPA with a certificate and provisioning profile first.' 'Para instalar por USB, firma primero la IPA con certificado y perfil de aprovisionamiento.')
+                    Write-Host 'xcm install RUTA.ipa: revisar firma, firmar si hace falta e instalar.'
                 }
                 return $ok
             }
@@ -972,12 +1002,16 @@ function Invoke-IpaCommand {
                 $report = Get-IpaInspection $ipa
                 $backend = if ($operation -eq 'install-xtool') { 'xtool' } elseif ($options['--backend']) { $options['--backend'].ToLowerInvariant() } else { 'auto' }
                 if ($backend -notin @('auto','xcross','xtool')) { throw 'Usa --backend auto|xcross|xtool.' }
+                if ($options['--resign'] -and $backend -eq 'xcross') { throw 'Usa --resign con --backend auto o xtool para reemplazar una firma existente.' }
+                if ($options['--resign']) { $backend = 'xtool' }
+                if ($backend -eq 'auto' -and $report.signature -in @('missing','adhoc') -and -not (Test-XcrossSavedIdentity)) {
+                    $backend = 'xtool'
+                }
                 Show-IpaInspection $report -ReSign:($backend -eq 'xtool')
                 $blocking = @($report.issues | Where-Object { $_ -notin @('missing_signature','adhoc_signature') })
                 if ($blocking.Count) { throw ('IPA incompatible: ' + ($blocking -join ', ')) }
                 if ($backend -eq 'xtool') {
                     Write-Warn (Msg 'xtool will provision and RE-SIGN a temporary copy, including supported extensions. Original IPA is preserved.' 'xtool aprovisionara y REEMPLAZARA la firma de una copia temporal, incluidas extensiones compatibles. La IPA original se conserva.')
-                    if ($backend -eq 'auto' -and -not (Confirm-Yes (Msg 'Sign and install with xtool in WSL?' 'Firmar e instalar con xtool en WSL?'))) { return $false }
                     $backendArgs = @('install',$ipa)
                     if ($options['--udid']) { $backendArgs += @('--udid',$options['--udid']) }
                     return (Invoke-XtoolCommand -Arguments $backendArgs)
@@ -1000,6 +1034,9 @@ function Invoke-IpaCommand {
                 Write-Host "$($device.DeviceName) | $udid"
                 if ($report.signature -in @('missing','adhoc')) { $ok = Install-NativeIpa -Path $ipa -Udid $udid -ResignAdhoc:($report.signature -eq 'adhoc') }
                 else { $ok = Invoke-IpaProcess 'pymobiledevice3' @('apps','install','--udid',$udid,'--streaming',$ipa) }
+                if (-not $ok -and $report.signature -eq 'present') {
+                    Write-Warn 'La firma presente no garantiza instalacion. Para aprovisionar y firmar otra copia: xcm install RUTA.ipa --resign [--udid UDID]. Revisa primero el error del log.'
+                }
                 if ($ok) { Write-Ok (Msg 'IPA installed.' 'IPA instalada.') }
                 return $ok
             }
@@ -1052,8 +1089,20 @@ function Flutter-Doctor {
     [void](Test-ProjectEnvironment)
 }
 
+function Resolve-FlutterEnvironment {
+    param([string]$Project, [string]$Path = '')
+    if (-not $Path -and (Confirm-Yes (Msg 'Do you have environment variables in a file?' 'Tienes variables de entorno en un archivo?'))) {
+        $Path = (Read-Host 'Ruta del archivo (relativa al proyecto o absoluta)').Trim().Trim('"')
+        if (-not $Path) { throw 'Falta la ruta del archivo de variables.' }
+    }
+    if (-not $Path) { return '' }
+    if (-not [IO.Path]::IsPathRooted($Path)) { $Path = Join-Path $Project $Path }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "No existe el archivo de variables: $Path" }
+    return (Resolve-Path -LiteralPath $Path).Path
+}
+
 function Flutter-Run {
-    param([ValidateSet('usb','wifi')][string]$Transport = 'usb', [string]$Target = '', [switch]$VerboseRun)
+    param([ValidateSet('usb','wifi')][string]$Transport = 'usb', [string]$Target = '', [switch]$VerboseRun, [string]$EnvironmentFile = '')
     Write-Title "Ejecutar proyecto ($Transport)"
     if (-not (Test-Tool 'xcross')) { Write-Fail 'Instala xcross primero.'; return $false }
     $project = Select-FlutterProject
@@ -1062,6 +1111,11 @@ function Flutter-Run {
     Write-Host (Msg '  Tip: if there is no RSD tunnel, open another terminal with xcm tunnel usb.' '  Consejo: si no hay tunel RSD, abre otro terminal con xcm tunnel usb.') -ForegroundColor DarkGray
     Write-Host '  Hot Reload: r   |   Hot Restart: R   |   salir: q' -ForegroundColor Cyan
     $toolArgs = @('flutter', 'run', "--$Transport")
+    try {
+        $envFile = Resolve-FlutterEnvironment -Project $project -Path $EnvironmentFile
+        if ($envFile) { $toolArgs += "--dart-define-from-file=$envFile" }
+    }
+    catch { Write-Fail $_.Exception.Message; return $false }
     if ($Target) {
         $targetFile = Join-Path $project $Target
         if (-not (Test-Path -LiteralPath $targetFile -PathType Leaf)) {
@@ -1296,33 +1350,43 @@ function Guided-Setup {
 
 function Initialize-Xcm {
     param([string[]]$Arguments = @())
-    $mode = ''; $check = $false
-    foreach ($argument in $Arguments) {
+    $mode = ''; $check = $false; $xip = ''
+    for ($i = 0; $i -lt $Arguments.Count; $i++) {
+        $argument = $Arguments[$i]
         if ($argument -eq '--check') { $check = $true }
-        elseif ($argument -in @('ipa','flutter','swift') -and -not $mode) { $mode = $argument }
-        else { Write-Fail 'Uso: xcm init [ipa|flutter|swift] [--check]'; return $false }
+        elseif ($argument -eq '--xip' -and $i + 1 -lt $Arguments.Count) { $i++; $xip = $Arguments[$i] }
+        elseif ($argument -in @('ipa','flutter','swift','swift-ios') -and -not $mode) { $mode = $argument }
+        else { Write-Fail 'Uso: xcm init [ipa|flutter|swift|swift-ios] [--check] [--xip RUTA]'; return $false }
     }
     if (-not $mode) {
         $kind = Get-ProjectKind (Get-Location).Path
         $mode = switch ($kind) {
             'flutter' { 'flutter' }
             'swift' { 'swift' }
-            {$_ -in @('xtool','xcode')} { 'ipa' }
+            {$_ -in @('xtool','xcode')} { 'swift-ios' }
             default { if (Test-CurrentIpaFolder) { 'ipa' } else { $script:Settings.SetupWorkflow } }
         }
     }
+    if ($xip -and ($mode -ne 'swift-ios' -or $check)) { Write-Fail '--xip requiere init swift-ios sin --check.'; return $false }
     if (-not $mode) {
-        if ($check) { Write-Fail 'Selecciona el flujo: xcm init ipa|flutter|swift --check'; return $false }
+        if ($check) { Write-Fail 'Selecciona el flujo: xcm init ipa|flutter|swift|swift-ios --check'; return $false }
         $mode = Show-KeyMenu -Title 'INIT' -Subtitle (Msg 'What do you want to prepare?' 'Que quieres preparar?') -Items @(
             @{Key='1'; Label=(Msg 'Install an IPA on iPhone' 'Instalar una IPA en iPhone'); Description='Apple login + USB'; Command='ipa'},
             @{Key='2'; Label=(Msg 'Flutter iOS project' 'Proyecto Flutter iOS'); Description='Swift + XCross + SDK'; Command='flutter'},
-            @{Key='3'; Label=(Msg 'Swift package on Windows' 'Paquete Swift en Windows'); Description='Swift toolchain'; Command='swift'}
+            @{Key='3'; Label=(Msg 'Swift package on Windows' 'Paquete Swift en Windows'); Description='Swift toolchain'; Command='swift'},
+            @{Key='4'; Label='Swift iOS / xtool'; Description='WSL + Swift Linux + SDK Darwin'; Command='swift-ios'}
         )
         if ($mode -eq '__back__') { return $false }
     }
     Write-Title "Init / $mode"
     if (-not $check) { $script:Settings.SetupWorkflow = $mode; Save-Settings }
     switch ($mode) {
+        'swift-ios' {
+            if ($check) { return (Invoke-XtoolCommand -Arguments @('doctor','--build')) }
+            $backendArgs = @('prepare-build')
+            if ($xip) { $backendArgs += @('--xip',$xip) }
+            return (Invoke-XtoolCommand -Arguments $backendArgs)
+        }
         'ipa' {
             if ($check) { return (Test-IpaEnvironment) }
             if (-not (Test-Tool 'xcross') -and -not (Install-Xcross)) { return $false }
@@ -1536,6 +1600,10 @@ function Show-KeyMenu {
 function Get-PaletteEntries {
     return @(
         @{ Name='init'; Detail='Preparar el entorno sin repetir pasos completados' },
+        @{ Name='init swift-ios'; Detail='Preparar WSL, Swift Linux, xtool y SDK Darwin' },
+        @{ Name='check-updates'; Detail='Consultar releases de XCross y xtool' },
+        @{ Name='xtool sdk --status'; Detail='Consultar SDK Darwin de xtool' },
+        @{ Name='xtool sdk --update'; Detail='Actualizar SDK Darwin de xtool' },
         @{ Name='install'; Detail='Instalar una IPA existente' },
         @{ Name='build'; Detail='Compilar el proyecto seleccionado' },
         @{ Name='update-cli'; Detail='Actualizar xcm' },
@@ -1789,6 +1857,13 @@ function Update-XcmGlobal {
 }
 
 function Show-XcmHelp {
+    Write-Host '  xcm init swift-ios [--xip "C:\Downloads\Xcode.xip"] [--check]'
+    Write-Host '  xcm build --release --dart-define-from-file="C:\config\env.json"'
+    Write-Host '  xcm run --dart-define-from-file=env.json'
+    Write-Host '  xcm xtool check-updates | update | doctor --build'
+    Write-Host '  xcm xtool sdk --status | sdk --update'
+    Write-Host '  xcm check-updates'
+    Write-Host '  xcm install PATH.ipa --resign [--udid UDID]'
     param([switch]$All)
     Show-Banner -Title (Msg 'All commands' 'Todos los comandos') -Subtitle 'Flutter / Swift / IPA'
     Write-Host '  xcm init [ipa|flutter|swift] [--check]'
@@ -1923,6 +1998,14 @@ function Invoke-XcmCommand {
         'xcross' {return (Install-Xcross)}
         {$_ -in @('dependencies','deps')} {return (Install-Dependencies)}
         'update' {return (Upgrade-Xcross -Arguments $Arguments)}
+        'check-updates' {
+            if ($Arguments.Count) { Write-Fail 'Uso: xcm check-updates'; return $false }
+            Write-Host "xcm $script:Version | XCross / xtool"
+            $xcrossOk = Invoke-Tool 'xcross' @('update','--check')
+            $xtoolOk = Invoke-XtoolCommand -Arguments @('check-updates')
+            Write-Host 'SDK: xcm doctor --project RUTA (Flutter) o xcm xtool doctor --build (Swift iOS). Para renovarlo importa un Xcode.xip compatible.'
+            return ($xcrossOk -and $xtoolOk)
+        }
         'download' {
             if ($Arguments.Count -and $Arguments[0] -eq 'ipa') {
                 $rest = @(); if ($Arguments.Count -gt 1) { $rest = $Arguments[1..($Arguments.Count-1)] }
@@ -1945,6 +2028,8 @@ function Invoke-XcmCommand {
             if ($Arguments.Count -eq 0 -and (Get-ProjectKind (Get-Location).Path) -eq 'unknown') {
                 if ((Test-CurrentIpaFolder) -or $script:Settings.SetupWorkflow -eq 'ipa') { return (Test-IpaEnvironment) }
                 if ($script:Settings.SetupWorkflow -eq 'swift') { return (Invoke-Tool 'swift' @('--version')) }
+                if ($script:Settings.SetupWorkflow -eq 'swift-ios') { return (Invoke-XtoolCommand -Arguments @('doctor','--build')) }
+                if ((Get-ProjectKind $script:Settings.FlutterProject) -eq 'unknown') { return (Test-XcmEnvironment) }
             }
             if ($Arguments.Count -eq 1 -and $Arguments[0] -eq '--environment') { return (Test-XcmEnvironment) }
             $path = ''
@@ -1963,11 +2048,15 @@ function Invoke-XcmCommand {
                 $xip=$Arguments[1..($Arguments.Count-1)] -join ' '
                 if(-not (Test-Path -LiteralPath $xip -PathType Leaf)) {Write-Fail "No existe: $xip";return $false}
                 if([IO.Path]::GetExtension($xip) -ine '.xip'){Write-Fail 'Se requiere Xcode.xip';return $false}
+                $kind = Get-ProjectKind (Get-Location).Path
+                if ($kind -eq 'xtool' -or ($kind -eq 'unknown' -and $script:Settings.SetupWorkflow -eq 'swift-ios')) {
+                    return (Invoke-XtoolCommand -Arguments @('sdk',$xip))
+                }
                 if(-not (Check-Swift)){return $false}
-                if(Confirm-Yes "Importar SDK desde $xip?") {[void](Invoke-Tool 'xcross' @('sdk','install',$xip))}
+                if(Confirm-Yes "Importar SDK desde $xip?") {return (Invoke-Tool 'xcross' @('sdk','install',$xip))}
+                return $false
             }
-            else {Install-DarwinSdk}
-            return $true
+            else {return (Install-DarwinSdk)}
         }
         'precache' {
             $mode=if($Arguments.Count -gt 0){$Arguments[0].ToLowerInvariant()}else{'debug'}
@@ -1999,17 +2088,25 @@ function Invoke-XcmCommand {
         }
         'run' {return (Invoke-ProjectCommand -Operation run -Arguments $Arguments)}
         'flutter-run' {
-            $transport='usb';$target='';$override='';$verbose=$false
+            $transport='usb';$target='';$override='';$verbose=$false; $envFile=''
             for($i=0;$i -lt $Arguments.Count;$i++){
                 $arg=$Arguments[$i]
+                if ($arg.StartsWith('--dart-define-from-file=')) {
+                    if ($envFile -or -not $arg.Substring(24)) { Write-Fail 'Archivo de variables ausente o repetido.'; return $false }
+                    $envFile=$arg.Substring(24); continue
+                }
                 switch($arg){
                     '--usb' {$transport='usb'}
                     '--wifi' {$transport='wifi'}
                     {$_ -in @('-v','--verbose')} {$verbose=$true}
-                    {$_ -in @('-t','--target','--project')} {
+                    {$_ -in @('-t','--target','--project','--dart-define-from-file')} {
                         if(($i+1) -ge $Arguments.Count){Write-Fail "Falta valor para $arg";return $false}
                         $i++
-                        if($arg -eq '--project'){$override=$Arguments[$i]}
+                        if($arg -eq '--dart-define-from-file') {
+                            if ($envFile -or -not $Arguments[$i] -or $Arguments[$i].StartsWith('--')) { Write-Fail 'Archivo de variables ausente o repetido.'; return $false }
+                            $envFile=$Arguments[$i]
+                        }
+                        elseif($arg -eq '--project'){$override=$Arguments[$i]}
                         else{$target=$Arguments[$i]}
                     }
                     default {Write-Fail "Argumento no reconocido: $arg";return $false}
@@ -2018,7 +2115,7 @@ function Invoke-XcmCommand {
             $prev=$script:ProjectOverride
             try{
                 if($override){$script:ProjectOverride=$override}
-                return (Flutter-Run -Transport $transport -Target $target -VerboseRun:$verbose)
+                return (Flutter-Run -Transport $transport -Target $target -VerboseRun:$verbose -EnvironmentFile $envFile)
             }
             finally{$script:ProjectOverride=$prev}
         }

@@ -2,6 +2,43 @@
 
 ![XCross CLI logo](assets/logo.svg)
 
+## Environment files and Swift iOS setup on Windows
+
+Build and run accept `--dart-define-from-file=env.json` or a separate path
+argument, including absolute paths with spaces. Relative paths resolve from the
+project. Without that option, xcm asks whether you have an environment file.
+File contents are passed through to XCross without being displayed.
+
+```powershell
+xcm build --release --dart-define-from-file="C:\Private config\env.json"
+xcm run --dart-define-from-file=env.json
+xcm init swift-ios --xip "C:\Downloads\Xcode.xip"
+xcm xtool doctor --build
+xcm check-updates
+xcm xtool update
+xcm xtool sdk --status
+xcm xtool sdk --update
+```
+
+`init swift-ios` prepares xtool, Swift Linux 6.4 via Swiftly and the Darwin SDK
+inside WSL, reusing compatible installations. WSL installation can require UAC,
+a reboot and first-run Linux account creation before retrying. Swiftly may report
+system dependencies requiring administrator access. Download `Xcode.xip` from
+Apple yourself. See the [official xtool installation guide](https://xtool.sh/documentation/xtool/installation-linux/).
+Source builds require `Package.swift` and `xtool.yml`; Xcode projects need adaptation.
+
+`doctor --build` checks Swift, SDK registration and xtool SDK status without
+requiring Apple authentication or an iPhone. xtool release checks compare the
+installed SHA256 with the official latest release. Build compatibility still
+requires a real compilation. The Flutter project doctor validates XCross's SDK
+and dependencies; XCross uses its own official update checker.
+
+`xcm install App.ipa` inspects the package first, uses a saved XCross identity
+for unsigned/ad-hoc packages, and prepares xtool if that identity is absent.
+Existing signatures are preserved. To provision and re-sign a temporary copy
+with xtool, use `xcm install App.ipa --resign [--udid UDID]`. iOS performs final
+signature and device authorization validation. The original IPA is preserved.
+
 Version 1.5.4 restores the complete main menu, help and `/` command palette.
 `init` remains an additional option. The original XCM text logo appears in compact
 terminals and help too; menu pagination reserves room for it.

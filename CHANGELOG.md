@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Accept environment-file paths for Flutter build/run, including absolute paths
+  and both forms of `--dart-define-from-file`; prompt when no file is supplied.
+- Add `init swift-ios` to prepare WSL, Swift Linux via Swiftly, xtool and a Darwin
+  SDK from a local Xcode.xip. Validate build prerequisites before xtool build/run.
+- Add combined release checks, SHA256 comparison for installed xtool, SDK status
+  and update commands, and xtool build diagnostics without device/login requirements.
+- Route SDK imports to the selected backend and propagate installation failures.
+- Prepare xtool when unsigned IPA installation has no saved XCross identity;
+  add explicit `install --resign` for packages with existing signatures.
+
 ## 1.5.4 — Restore the full command list and XCM logo
 
 - Restore all previous main menu options, with `init` as an additional option.

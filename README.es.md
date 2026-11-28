@@ -2,6 +2,65 @@
 
 ![XCross CLI logo](assets/logo.svg)
 
+## Variables de entorno, Swift iOS y diagnostico (Windows)
+
+Build y run aceptan archivos `.json` o `.env` por nombre, ruta relativa al
+proyecto o ruta absoluta. Si no indicas un archivo, xcm pregunta si tienes
+variables de entorno. La ruta se pasa a XCross sin leer ni mostrar sus valores.
+
+```powershell
+xcm build --release --dart-define-from-file=env.json
+xcm ipa build --project "C:\Mis apps\App" --dart-define-from-file "C:\Configuracion privada\env.json"
+xcm run --dart-define-from-file=env.json
+```
+
+Para apps Swift iOS con `Package.swift` y `xtool.yml`:
+
+```powershell
+xcm init swift-ios --xip "C:\Downloads\Xcode.xip"
+xcm xtool doctor --build
+xcm build --configuration release
+```
+
+El asistente instala xtool y Swift Linux 6.4 mediante Swiftly cuando faltan,
+e importa el SDK Darwin en WSL. Reutiliza instalaciones existentes compatibles.
+Si WSL no esta preparado, inicia su instalacion; Windows puede exigir permisos,
+reinicio y crear el usuario Linux antes de repetir el comando. Swiftly puede
+indicar dependencias del sistema que requieren permisos de administrador.
+El archivo `Xcode.xip` se descarga desde Apple con tu cuenta; no se descarga
+automaticamente. Los proyectos `.xcodeproj` necesitan adaptacion a SwiftPM.
+Consulta la [instalacion oficial de xtool](https://xtool.sh/documentation/xtool/installation-linux/).
+
+```powershell
+xcm check-updates
+xcm update --check
+xcm xtool update
+xcm xtool sdk --status
+xcm xtool sdk --update
+xcm doctor --environment
+```
+
+La comprobacion de xtool compara el SHA256 instalado con la ultima release
+oficial. Un fallo de red no se presenta como «actualizado». `doctor --build`
+comprueba Swift Linux, el registro Darwin y `xtool sdk status` sin pedir Apple ID
+ni iPhone. La compilacion comprueba la compatibilidad final del SDK; para
+reimportarlo usa `init swift-ios --xip RUTA`. XCross conserva su actualizador
+oficial; el doctor del proyecto Flutter valida sus propios requisitos.
+
+```powershell
+xcm ipa inspect ".\App.ipa"
+xcm install ".\App.ipa"
+xcm install ".\App.ipa" --resign --udid UDID
+```
+
+La instalacion revisa primero la estructura y firma. Para IPA sin firma o con
+firma ad-hoc usa la identidad XCross guardada; si no existe, prepara xtool y
+solicita autenticacion en la terminal. Si ya contiene firma se intenta conservar.
+`--resign` selecciona xtool para aprovisionar, firmar una copia e instalarla.
+Una firma presente no demuestra vigencia, confianza ni permiso para ese iPhone:
+iOS realiza la validacion final. No se reemplaza automaticamente una firma
+existente tras cualquier error de instalacion; el log indica el siguiente paso.
+
 En 1.5.4 se restaura la lista completa en el menu, `xcm help` y la paleta `/`.
 `init` es una opcion adicional. El logo de texto XCM aparece tambien en terminales
 compactos y en la ayuda; las opciones se paginan cuando falta espacio.
@@ -32,7 +91,8 @@ xcm install ".\Koda.ipa"
 ```
 
 `init` detecta el proyecto actual o recuerda el flujo elegido; si falta contexto,
-muestra tres opciones: instalar IPA, preparar Flutter iOS o usar Swift en Windows.
+muestra cuatro opciones: instalar IPA, preparar Flutter iOS, usar Swift en Windows
+o preparar Swift iOS mediante xtool/WSL.
 Para Koda puedes ir directamente a `xcm init ipa`. El asistente comprueba XCross,
 su sesion guardada, las herramientas de firma y el iPhone USB; solicita acceso
 solo si no hay identidad guardada. No instala la app ni descarga Swift Linux/SDK
