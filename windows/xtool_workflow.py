@@ -56,6 +56,11 @@ if [ "${1:-}" = dev ] && { [ "${2:-}" = build ] || [ "${2:-}" = run ]; }; then
     export XCM_REAL_SWIFT="$(command -v swift)"
     shim=$(mktemp -d)
     trap 'rm -rf -- "$shim"' EXIT
+    # The target is iOS. Host .pc files can inject ELF library directories into
+    # the Mach-O link (for example ZIPFoundation's zlib dependency on Linux).
+    # Honor an explicitly configured cross pkg-config directory when provided.
+    mkdir -- "$shim/pkgconfig"
+    export PKG_CONFIG_LIBDIR="${PKG_CONFIG_LIBDIR:-$shim/pkgconfig}"
     cat > "$shim/swift" <<'XCM_SWIFT_SHIM'
 #!/usr/bin/env bash
 set -eu
