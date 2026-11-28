@@ -624,7 +624,7 @@ function Test-XcmEnvironment {
     catch { Write-Fail $_.Exception.Message; $ok = $false }
     if (Test-Tool 'xcross') {
         if (-not (Invoke-Tool 'xcross' @('update','--check'))) { $ok = $false }
-        if (-not (Invoke-Tool 'swift' @('sdk','list'))) { $ok = $false }
+        if (-not (Test-XcrossSdk)) { $ok = $false }
         $configPaths = @((Join-Path $env:APPDATA 'xcross\config.yaml'), (Join-Path $env:APPDATA 'xcross\config.yml'))
         $hasConfig = $env:XCROSS_CONFIG -or @($configPaths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }).Count
         if ($hasConfig) {
@@ -635,6 +635,30 @@ function Test-XcmEnvironment {
     if (-not (Invoke-XtoolCommand -Arguments @('doctor','--build'))) { $ok = $false }
     Write-Host 'Flutter: xcm doctor --project RUTA valida SDK, herramientas y proyecto con XCross.'
     return $ok
+}
+
+function Test-XcrossSdk {
+    # XCross manages its own SDK bundle; it is not registered in swift sdk list.
+    $root = Join-Path $env:APPDATA 'xcross\swift-sdks\xcross-darwin.artifactbundle'
+    try {
+        $manifest = Get-Content -LiteralPath (Join-Path $root 'swift-sdk.json') -Raw | ConvertFrom-Json
+        $sdkPath = $manifest.targetTriples.'arm64-apple-ios'.sdkRootPath
+        if (-not $sdkPath -or -not (Test-Path -LiteralPath (Join-Path $root $sdkPath) -PathType Container)) {
+            throw 'Falta el sysroot iOS del SDK.'
+        }
+        $hostToolchain = Get-Content -LiteralPath (Join-Path $root 'xcross-host-toolchain.json') -Raw | ConvertFrom-Json
+        $current = (& swift --version 2>&1 | Out-String)
+        if ($LASTEXITCODE -ne 0 -or -not $hostToolchain.version -or -not $current.Contains([string]$hostToolchain.version)) {
+            throw 'El SDK no corresponde a la version Swift activa; vuelve a importar Xcode.xip.'
+        }
+        Write-Ok "SDK XCross instalado para $($hostToolchain.version): $root"
+        return $true
+    }
+    catch {
+        Write-Warn ("SDK XCross: " + $_.Exception.Message)
+        Write-Host 'Usa xcm sdk install RUTA-Xcode.xip. El doctor del proyecto valida la compatibilidad final.'
+        return $false
+    }
 }
 
 function Test-CurrentIpaFolder {
