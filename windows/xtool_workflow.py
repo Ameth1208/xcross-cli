@@ -260,6 +260,28 @@ def require_build_environment(wsl):
         raise XtoolError("xtool no reconoce su SDK. Ejecuta xcm init swift-ios --xip RUTA-Xcode.xip.")
 
 
+def discover_xip():
+    """Reuse a local Windows archive, without copying it or exposing settings."""
+    candidates = []
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        settings = Path(appdata) / "XCrossMenu" / "settings.json"
+        try:
+            saved = json.loads(settings.read_text(encoding="utf-8-sig")).get("XcodeXip")
+            if isinstance(saved, str) and saved:
+                candidates.append(Path(saved))
+        except (OSError, ValueError, AttributeError):
+            pass
+    profile = os.environ.get("USERPROFILE")
+    if profile:
+        downloads = Path(profile) / "Downloads"
+        try:
+            candidates.extend(sorted(downloads.glob("Xcode*.xip"), key=lambda p: p.stat().st_mtime, reverse=True))
+        except OSError:
+            pass
+    return next((path for path in candidates if path.suffix.lower() == ".xip" and path.is_file()), None)
+
+
 def prepare_build(wsl, xip=None):
     try:
         swift = wsl.shell("swift --version")
@@ -278,7 +300,11 @@ def prepare_build(wsl, xip=None):
             raise
         install_tool(wsl)
     sdks = wsl.shell("swift sdk list")
-    if xip or "darwin" not in sdks.splitlines():
+    if xip or not any(line.strip() == "darwin" for line in sdks.splitlines()):
+        if not xip:
+            xip = discover_xip()
+            if xip:
+                print(f"[OK] Se reutiliza el archivo Windows existente, sin descargarlo ni copiarlo: {xip}", flush=True)
         if not xip:
             value = input("Ruta Windows a Xcode.xip (descargado de Apple): ").strip().strip('"')
             xip = Path(value) if value else None
@@ -287,6 +313,8 @@ def prepare_build(wsl, xip=None):
         code = wsl.run(["sdk", "install", wsl.path(xip)])
         if code:
             return code
+    else:
+        print("[OK] Se reutiliza el SDK Darwin existente de xtool; no se vuelve a importar.", flush=True)
     require_build_environment(wsl)
     return check_updates(wsl)
 

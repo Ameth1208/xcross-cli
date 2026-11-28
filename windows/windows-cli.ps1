@@ -884,7 +884,7 @@ function Invoke-XtoolCommand {
         $toolArgs = @($python.Prefix) + @($helper) + $Arguments
         # Display stdout via Out-Host rather than swallowing it into the boolean
         # return value. stdin stays interactive; authentication is never logged.
-        $interactive = ($Arguments -contains 'auth') -or
+        $interactive = ($Arguments -contains 'auth') -or ($Arguments -contains 'prepare-build') -or ($Arguments -contains 'install') -or
             (($Arguments -contains 'init' -or $Arguments -contains 'setup') -and $Arguments -notcontains '--check')
         $ok = if ($interactive) { Invoke-InteractiveTool $python.Tool $toolArgs } else { Invoke-Tool $python.Tool $toolArgs }
         if ($Arguments.Count -and $Arguments[0] -in @('install','build','run')) {
@@ -1357,8 +1357,11 @@ function Guided-Setup {
     }
     if (-not (Install-Xcross)) { return $false }
     if (-not (Install-Dependencies)) { return $false }
-    if (Confirm-Yes 'Quieres importar ahora el SDK desde un archivo Xcode.xip local?') {
-        Install-DarwinSdk
+    if (Test-XcrossSdk) {
+        Write-Ok 'Se reutilizan Swift y el SDK existentes de Windows; no se vuelve a extraer Xcode.'
+    }
+    elseif (Confirm-Yes 'Quieres importar ahora el SDK desde un archivo Xcode.xip local?') {
+        if (-not (Install-DarwinSdk)) { return $false }
     }
     $project = Select-Project -Optional
     if ($project -and (Get-ProjectKind $project) -eq 'flutter' -and (Confirm-Yes 'Quieres descargar los artefactos iOS debug de Flutter con xcross?')) {

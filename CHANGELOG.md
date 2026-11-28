@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Reuse the Windows Swift installation and matching XCross SDK during Flutter
+  preparation, and discover existing local Xcode archives for xtool SDK setup.
+- Preserve terminal interaction for Swiftly/sudo preparation and xtool install
+  authentication, without piping credential prompts through the command wrapper.
+
 - Accept environment-file paths for Flutter build/run, including absolute paths
   and both forms of `--dart-define-from-file`; prompt when no file is supplied.
 - Add `init swift-ios` to prepare WSL, Swift Linux via Swiftly, xtool and a Darwin

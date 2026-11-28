@@ -24,6 +24,13 @@ xcm build --configuration release
 
 El asistente instala xtool y Swift Linux 6.4 mediante Swiftly cuando faltan,
 e importa el SDK Darwin en WSL. Reutiliza instalaciones existentes compatibles.
+Para Flutter, `xcm init flutter` conserva el Swift y SDK XCross de Windows si
+el SDK corresponde a la version activa; no vuelve a extraer Xcode.
+Si xtool necesita un SDK, busca primero el `Xcode.xip` guardado en la configuracion
+de xcm y despues el mas reciente en `Downloads`. Lee ese mismo archivo desde WSL,
+sin descargarlo ni copiarlo. Un SDK xtool ya registrado tambien se conserva;
+`--xip RUTA` solicita una importacion explicita. El compilador Swift de Windows
+y su SDK adaptado no sustituyen el compilador Linux y el SDK propio de xtool.
 Si WSL no esta preparado, inicia su instalacion; Windows puede exigir permisos,
 reinicio y crear el usuario Linux antes de repetir el comando. Swiftly puede
 indicar dependencias del sistema que requieren permisos de administrador.

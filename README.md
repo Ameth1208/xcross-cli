@@ -27,6 +27,13 @@ system dependencies requiring administrator access. Download `Xcode.xip` from
 Apple yourself. See the [official xtool installation guide](https://xtool.sh/documentation/xtool/installation-linux/).
 Source builds require `Package.swift` and `xtool.yml`; Xcode projects need adaptation.
 
+`init flutter` reuses the Windows Swift installation and matching XCross SDK,
+skipping SDK extraction when already prepared. When xtool needs an SDK, it first
+looks for the saved Xcode.xip path and then the newest local archive in Downloads.
+WSL reads that same file without another download or copy. An existing xtool SDK
+is retained unless `--xip PATH` explicitly requests an import. Windows Swift and
+its adapted XCross SDK cannot replace xtool's Linux compiler and SDK.
+
 `doctor --build` checks Swift, SDK registration and xtool SDK status without
 requiring Apple authentication or an iPhone. xtool release checks compare the
 installed SHA256 with the official latest release. Build compatibility still
