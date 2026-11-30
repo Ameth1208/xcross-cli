@@ -420,6 +420,12 @@ class Workflow:
 
     def transfer_pairing(self, path: Path, bundle_id: str, folder: Path):
         remote = "/Documents/" + BOOTSTRAP_FILE
+        # A previous interrupted setup can leave the destination behind.
+        # Remove it first so AFC does not return the misleading "already exists" error.
+        try:
+            self.pmd("apps", "rm", "--udid", self.udid, "--documents", bundle_id, remote, private=True, timeout=30)
+        except MobileError:
+            pass
         self.pmd("apps", "push", "--udid", self.udid, "--documents", bundle_id, str(path), remote, private=True, timeout=90)
         received = folder / "pairing-readback.plist"
         self.pmd("apps", "pull", "--udid", self.udid, "--documents", bundle_id, remote, str(received), private=True, timeout=90)
@@ -516,7 +522,7 @@ def parser():
     for action in ("setup", "install", "doctor", "repair"):
         command = actions.add_parser(action)
         command.add_argument("--udid", help="Selecciona un iPhone cuando hay varios conectados.")
-        command.add_argument("--backend", choices=("xcross", "xtool"), default="xcross")
+        command.add_argument("--backend", choices=("xcross", "xtool"), default="xtool")
         if action in ("setup", "install"):
             command.add_argument("ipa", help="IPA compilada; el archivo original se conserva.")
         elif action == "doctor":
