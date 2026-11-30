@@ -598,14 +598,15 @@ def main(argv=None):
                 require_device(wsl, args.udid)
                 if args.udid:
                     command += ["--udid", args.udid]
+            ipa = args.project / "xtool" / "XCrossMobile.ipa"
+            previous_ipa_mtime = ipa.stat().st_mtime_ns if ipa.is_file() else 0
             code = wsl.run(command, cwd=wsl.path(args.project), log=True)
             # xtool 1.24 can return 1 after writing a valid IPA when its
             # packaging cleanup sees a duplicated intermediate copy. Keep the
             # artifact only after validating the archive, and report success
             # to xcm so a usable build is not presented as a failure.
             if args.action == "build" and code:
-                ipa = args.project / "xtool" / "XCrossMobile.ipa"
-                if ipa.is_file():
+                if ipa.is_file() and ipa.stat().st_mtime_ns > previous_ipa_mtime:
                     report = inspect_ipa(ipa)
                     if report.get("bundle_id") == "com.xcross.mobile" and not set(report.get("issues", ())) - {"adhoc_signature"}:
                         print("[OK] xtool escribió una IPA válida aunque devolvió un estado de empaquetado no cero.", flush=True)

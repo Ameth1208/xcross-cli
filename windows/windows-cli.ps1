@@ -20,7 +20,7 @@ try {
 } catch { }
 
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.6.0'
+$script:Version = '1.6.1'
 $script:SettingsDir = Join-Path $env:APPDATA 'XCrossMenu'
 $script:SettingsFile = Join-Path $script:SettingsDir 'settings.json'
 $script:Settings = @{ XcodeXip = ''; FlutterProject = ''; BundleIdMode = 'default'; Language = 'en'; SetupWorkflow = '' }
@@ -891,6 +891,20 @@ function Install-NativeIpa([string]$Path, [string]$Udid, [switch]$ResignAdhoc) {
         return (Invoke-IpaProcess $python.Tool $toolArgs)
     }
     finally { $env:XCROSS_BUNDLE_ID = $previousMode }
+}
+
+function Invoke-MobileCommand {
+    param([string[]]$Arguments = @())
+    try {
+        $python = Get-IpaPython
+        $helper = Join-Path $PSScriptRoot 'mobile_workflow.py'
+        if (-not (Test-Path -LiteralPath $helper -PathType Leaf)) {
+            throw 'Falta mobile_workflow.py. Actualiza xcm.'
+        }
+        $toolArgs = @($python.Prefix) + @($helper, '--xcm-script', (Join-Path $PSScriptRoot 'windows-cli.ps1')) + $Arguments
+        return (Invoke-InteractiveTool $python.Tool $toolArgs)
+    }
+    catch { Write-Fail $_.Exception.Message; return $false }
 }
 
 function Invoke-XtoolCommand {
@@ -1942,6 +1956,8 @@ function Show-XcmHelp {
     Write-Host '  xcm check-updates'
     Write-Host '  xcm install PATH.ipa --resign [--udid UDID]'
     Write-Host '  xcm init [ipa|flutter|swift|swift-ios] [--check]'
+    Write-Host '  xcm mobile setup IPA [--backend xtool] [--pairing-mode auto|remote|lockdown]'
+    Write-Host '  xcm mobile doctor | repair | install IPA'
     Write-Host '  xcm xtool init | auth [--refresh] | connect-usb | disconnect-usb | devices'
     Write-Host '  xcm version'
     Write-Host '  xcm xtool install-tool | auth [--refresh] | connect-usb | devices | doctor'
@@ -2062,6 +2078,7 @@ function Invoke-XcmCommand {
     switch($v){
         {$_ -in @('init','setup')} {return (Initialize-Xcm -Arguments $Arguments)}
         'xtool' {return (Invoke-XtoolCommand -Arguments $Arguments)}
+        'mobile' {return (Invoke-MobileCommand -Arguments $Arguments)}
         {$_ -in @('version','--version')} {Write-Host "XCross CLI (Windows) v$script:Version"; return $true}
         {$_ -in @('help','--help','-h','ayuda')} {
             if ($Arguments.Count -gt 1 -or ($Arguments.Count -eq 1 -and $Arguments[0] -ne '--all')) { Write-Fail 'Uso: xcm help [--all]'; return $false }
