@@ -33,9 +33,10 @@ set -eu
 # Apple Mobile Device Service when connect-usb configured the WSL-only relay.
 if [ -z "${USBMUXD_SOCKET_ADDRESS:-}" ]; then
     gateway=$(ip route show default 2>/dev/null | awk 'NR==1 {print $3}')
-    if [ -n "$gateway" ] && timeout 1 bash -c 'exec 3<>/dev/tcp/$1/27015' xcm-probe "$gateway" 2>/dev/null; then
-        export USBMUXD_SOCKET_ADDRESS="$gateway:27015"
-    fi
+    # The Windows Apple Mobile Device Service is exposed through the WSL
+    # gateway. Do not rely on /dev/tcp probing here: some WSL bash builds
+    # report a false negative even when the relay accepts usbmux traffic.
+    if [ -n "$gateway" ]; then export USBMUXD_SOCKET_ADDRESS="$gateway:27015"; fi
 fi
 managed="$HOME/.local/share/xcross-cli/xtool"
 if [ -x "$managed" ]; then
