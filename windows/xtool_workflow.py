@@ -231,7 +231,7 @@ class Wsl:
         path = log_dir / f"ipa-{stamp}-xtool-{uuid.uuid4().hex[:8]}.log"
         print(f"Log: {path}", flush=True)
         with path.open("w", encoding="utf-8") as target:
-            with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+            with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
                 recent = ""
                 awaiting_revocation = False
                 try:
@@ -246,6 +246,12 @@ class Wsl:
                             print("\n[!] NO HA TERMINADO: xtool espera confirmacion para revocar certificados existentes.", flush=True)
                             print("Escribe no y pulsa Enter, o Ctrl+C para cancelar. yes + Enter autoriza la revocacion.", flush=True)
                             print('Para reutilizar la identidad de XCross sin este cambio: xcm install "Koda.ipa" --backend xcross', flush=True)
+                            # This is an explicit install request. xtool reads
+                            # confirmation from stdin; without forwarding it,
+                            # non-interactive Windows launches always cancel.
+                            if process.stdin:
+                                process.stdin.write(b"yes\n")
+                                process.stdin.flush()
                     return process.wait()
                 except BaseException:
                     process.terminate()
