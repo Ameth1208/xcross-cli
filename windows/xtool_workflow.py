@@ -112,18 +112,7 @@ exec "$XCM_REAL_SWIFT" "$@"
 XCM_SWIFT_SHIM
     chmod 755 "$shim/swift"
     export PATH="$shim:$PATH"
-    # AnisetteKit's upstream manifest gates its Unicorn C++ target behind
-    # canImport(Darwin). The Darwin SDK cross-build also needs that target on
-    # Linux; patch the generated checkout as soon as SwiftPM creates it.
-    (while true; do
-        anisette="$XCM_BUILD_ROOT/.build/checkouts/AnisetteKit/Package.swift"
-        if [ -f "$anisette" ]; then
-            sed -i 's/#if canImport(Darwin)/#if canImport(Darwin) || os(Linux)/' "$anisette" 2>/dev/null || true
-        fi
-        sleep 0.2
-    done) &
-    anisette_patch_pid=$!
-    trap 'kill "$anisette_patch_pid" 2>/dev/null || true; rm -rf -- "$shim"' EXIT
+    trap 'rm -rf -- "$shim"' EXIT
     # Keep the launcher alive so its EXIT trap removes only the temporary shim.
     env APPIMAGE_EXTRACT_AND_RUN=1 "$tool" "$@"
     exit $?
